@@ -231,7 +231,7 @@ SETTINGS_FIXTURE
         export HOME='${BATS_TEST_TMPDIR}/home'
         export PATH='${STUB_PATH}'
         unset TATARA_LANG
-        export LC_ALL=de_DE@euro
+        export LC_ALL=de_DE@euro 2>/dev/null   # Locale muss nicht installiert sein; detect_lang liest nur den String
         unset LC_MESSAGES
         unset LANG
         main() { :; }
@@ -250,7 +250,7 @@ SETTINGS_FIXTURE
         export HOME='${BATS_TEST_TMPDIR}/home'
         export PATH='${STUB_PATH}'
         unset TATARA_LANG
-        export LC_ALL=german
+        export LC_ALL=german 2>/dev/null   # Locale muss nicht installiert sein; detect_lang liest nur den String
         unset LC_MESSAGES
         unset LANG
         main() { :; }
@@ -269,7 +269,7 @@ SETTINGS_FIXTURE
         export HOME='${BATS_TEST_TMPDIR}/home'
         export PATH='${STUB_PATH}'
         unset TATARA_LANG
-        export LC_ALL=deutsch
+        export LC_ALL=deutsch 2>/dev/null   # Locale muss nicht installiert sein; detect_lang liest nur den String
         unset LC_MESSAGES
         unset LANG
         main() { :; }
@@ -849,7 +849,6 @@ SETTINGS_FIXTURE
         export CLAUDE_STUB_LOG='${CLAUDE_STUB_LOG}'
         export CLAUDE_STUB_LOGGED_IN=0
         export TATARA_LANG=en
-        export TATARA_ARCHITECT_MODEL=opus
         export LC_ALL=en_US.UTF-8
         export LANG=en_US.UTF-8
         export LC_MESSAGES=en_US.UTF-8
@@ -879,7 +878,6 @@ SETTINGS_FIXTURE
         export CLAUDE_STUB_LOG='${CLAUDE_STUB_LOG}'
         export CLAUDE_STUB_LOGGED_IN=0
         export TATARA_LANG=de
-        export TATARA_ARCHITECT_MODEL=opus
         export LC_ALL=de_DE.UTF-8
         export LANG=de_DE.UTF-8
         export LC_MESSAGES=de_DE.UTF-8
@@ -909,7 +907,6 @@ SETTINGS_FIXTURE
         export CLAUDE_STUB_LOG='${CLAUDE_STUB_LOG}'
         export CLAUDE_STUB_LOGGED_IN=0
         export TATARA_LANG=de
-        export TATARA_ARCHITECT_MODEL=opus
         export LC_ALL=C
         unset CLAUDECODE
         bash '${TATARA}' --bootstrap-globals 2>&1
@@ -924,7 +921,6 @@ SETTINGS_FIXTURE
         export CLAUDE_STUB_LOG='${CLAUDE_STUB_LOG}'
         export CLAUDE_STUB_LOGGED_IN=0
         export TATARA_LANG=en
-        export TATARA_ARCHITECT_MODEL=opus
         export LC_ALL=C
         unset CLAUDECODE
         bash '${TATARA}' --bootstrap-globals 2>&1
@@ -943,12 +939,15 @@ SETTINGS_FIXTURE
 # I18N-AK-EXIT-PARITY — Exit-Code-Paritat de vs en fuer zwei Szenarien
 # ==============================================================================
 
-@test "I18N-AK-EXIT-PARITY: Exit-Code de == en bei (a) existierendem Ziel; (b) --check ohne git im PATH" {
+@test "I18N-AK-EXIT-PARITY: Exit-Code de == en bei (a) Ziel existiert als Datei; (b) --check ohne git im PATH" {
     _setup_full_globals
 
-    # Szenario (a): tatara <name> auf ein Ziel, das bereits existiert -> Exit != 0 in beiden Sprachen
+    # Szenario (a): tatara <name> auf ein Ziel, das als DATEI existiert -> Exit != 0 in
+    # beiden Sprachen (ein bestehendes Verzeichnis wird seit aa54d70 adoptiert, nur eine
+    # Datei gleichen Namens ist ein Konflikt: err_target_not_dir)
     local target="${BATS_TEST_TMPDIR}/dev/existing"
-    mkdir -p "$target"
+    mkdir -p "${BATS_TEST_TMPDIR}/dev"
+    : > "$target"
 
     run bash -c "
         export HOME='${BATS_TEST_TMPDIR}/home'
@@ -1094,7 +1093,6 @@ SETTINGS_FIXTURE
         export PATH='${STUB_PATH}'
         export CLAUDE_STUB_LOG='${CLAUDE_STUB_LOG}'
         export TATARA_LANG=de
-        export TATARA_ARCHITECT_MODEL=opus
         unset CLAUDECODE
         bash '$tatara_copy' --snapshot-globals </dev/null 2>&1
     "

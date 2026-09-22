@@ -274,8 +274,8 @@ _path_no_git() {
 # P2-AK-6 — Selbst-Heilung komplett: leeres ~/.claude + ENV-Modell + Projekt anlegen
 # ==============================================================================
 
-@test "P2-AK-6: Selbst-Heilung komplett: leeres ~/.claude, TATARA_ARCHITECT_MODEL=opus, tatara proj -> alle 8 Globals angelegt, architect.md enthaelt 'opus', Projekt angelegt, kein 'Lauf zuerst'" {
-    # P2-AK-6: leeres ~/.claude, TATARA_ARCHITECT_MODEL=opus, bash tatara proj </dev/null ->
+@test "P2-AK-6: Selbst-Heilung komplett: leeres ~/.claude, tatara proj -> alle 8 Globals angelegt, architect.md enthaelt 'opus', Projekt angelegt, kein 'Lauf zuerst'" {
+    # P2-AK-6: leeres ~/.claude, bash tatara proj </dev/null ->
     # Exit 0; alle 8 Globals existieren; architect.md enthaelt 'model: opus';
     # Projekt angelegt; Output enthaelt NICHT 'Lauf zuerst'
     run bash -c "
@@ -283,7 +283,6 @@ _path_no_git() {
         export PROJECTS_ROOT='${BATS_TEST_TMPDIR}/dev'
         export PATH='${STUB_PATH}'
         export CLAUDE_STUB_LOG='${CLAUDE_STUB_LOG}'
-        export TATARA_ARCHITECT_MODEL=opus
         bash '${TATARA}' proj </dev/null 2>&1
     "
     [ "$status" -eq 0 ] \
@@ -322,12 +321,12 @@ _path_no_git() {
     mkdir -p "$agents_dir"
     printf 'dummy\n' > "${claude_dir}/CLAUDE.md"
     printf 'dummy\n' > "${claude_dir}/software-development-workflow.md"
-    # architect.md mit echtem Inhalt (model: fable), um cmp pruefbar zu machen
+    # architect.md mit abweichendem Inhalt (model: sonnet), um cmp pruefbar zu machen
     printf '%s\n' \
         '---' \
         'name: architect' \
         'description: Test-Architect' \
-        'model: fable' \
+        'model: sonnet' \
         '---' \
         'Architect content.' > "${agents_dir}/architect.md"
     # Snapshot fuer cmp
@@ -345,7 +344,6 @@ _path_no_git() {
         export PATH='${STUB_PATH}'
         export CLAUDE_STUB_LOG='${CLAUDE_STUB_LOG}'
         export CLAUDE_STUB_LOGGED_IN=1
-        unset TATARA_ARCHITECT_MODEL
         unset CLAUDECODE
         bash '${TATARA}' proj </dev/null 2>&1
     "

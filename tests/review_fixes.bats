@@ -291,17 +291,18 @@ _path_real_git() {
 }
 
 # ==============================================================================
-# FIX-M5 — fable_available unter CLAUDECODE=1 kein -p-Call:
-#           Im CLAUDECODE-Kontext darf fable_available keinen claude -p-Aufruf machen.
+# FIX-M5 — Globals-Heilung unter CLAUDECODE=1 macht keinen -p-Call:
+#           Im CLAUDECODE-Kontext darf tatara keinen verschachtelten claude -p-Aufruf machen.
 # ==============================================================================
 
-@test "FIX-M5: CLAUDECODE=1 + Globals-Heilung -> CLAUDE_STUB_LOG enthaelt keinen -p-Aufruf (fable_available macht keinen -p-Call)" {
+@test "FIX-M5: CLAUDECODE=1 + Globals-Heilung -> CLAUDE_STUB_LOG enthaelt keinen -p-Aufruf (kein verschachtelter -p-Aufruf)" {
     # FIX-M5: Unter CLAUDECODE=1 laeuft tatara bereits in einer Claude-Session.
-    # Ein verschachtelter 'claude -p'-Call in fable_available ist unerwuenscht und
-    # nach Fix verboten. Nachweis via CLAUDE_STUB_LOG: kein '-p'-Argument darf auftauchen.
-    # Leeres HOME (Globals fehlen -> Heilung via ensure_globals -> fable_available-Pfad).
+    # Ein verschachtelter 'claude -p'-Call ist dort unerwuenscht. Nachweis via
+    # CLAUDE_STUB_LOG: kein '-p'-Argument darf auftauchen. Leeres HOME (Globals
+    # fehlen -> Heilung via ensure_globals). Die Fable-Probe, die den -p-Call
+    # frueher ausloeste, ist seit bbac8eb entfernt; der Test bleibt als Waechter.
 
-    # claude-Stub ist eingeloggt, damit fable_available bis zum -p-Probe-Call kommt
+    # claude-Stub ist eingeloggt
     run bash -c "
         export HOME='${BATS_TEST_TMPDIR}/home'
         export PROJECTS_ROOT='${BATS_TEST_TMPDIR}/dev'
@@ -311,7 +312,6 @@ _path_real_git() {
         export CLAUDECODE=1
         export TATARA_LANG=de
         export TATARA_INTERACTIVE=0
-        unset TATARA_ARCHITECT_MODEL
         bash '${TATARA}' proj </dev/null 2>&1
     "
     [ "$status" -eq 0 ] \
@@ -325,7 +325,7 @@ _path_real_git() {
     if [ -f "$CLAUDE_STUB_LOG" ]; then
         # Muster: -p als eigenstaendiges Argument (nicht Teil eines laengeren Strings)
         if grep -Eq '(^|[[:space:]"])-p([[:space:]"]|$)' "$CLAUDE_STUB_LOG"; then
-            echo "FIX-M5: CLAUDE_STUB_LOG enthaelt einen '-p'-Aufruf unter CLAUDECODE=1 — fable_available macht verschachtelten -p-Call. Log:"
+            echo "FIX-M5: CLAUDE_STUB_LOG enthaelt einen '-p'-Aufruf unter CLAUDECODE=1 — verschachtelter -p-Call. Log:"
             cat "$CLAUDE_STUB_LOG"
             echo "Output: $output"
             false

@@ -3,9 +3,6 @@
 # Verhaltenssteuerung via ENV-Variablen:
 #   CLAUDE_STUB_LOGGED_IN=1  -> auth status liefert loggedIn:true mit Privacy-Markern
 #   CLAUDE_STUB_LOGGED_IN=0  -> auth status liefert {"loggedIn":false}
-#   CLAUDE_STUB_FABLE=ok     -> -p-Probe liefert success-JSON
-#   CLAUDE_STUB_FABLE=denied -> -p-Probe liefert is_error:true-JSON
-#   CLAUDE_STUB_FABLE=garbage-> -p-Probe liefert Nicht-JSON-Text
 # Jeder Aufruf wird an $CLAUDE_STUB_LOG angehängt (wenn gesetzt).
 
 # Alle Argumente loggen (fuer "kein -p-Call"-Assertions)
@@ -23,21 +20,6 @@ case "${1:-}" in
         else
             printf '%s\n' '{"loggedIn":false}'
         fi
-        exit 0
-        ;;
-    -p)
-        # Probe-Call: claude -p <prompt> [weitere args]
-        case "${CLAUDE_STUB_FABLE:-ok}" in
-            ok)
-                printf '%s\n' '{"type":"result","subtype":"success","is_error":false,"result":"ok"}'
-                ;;
-            denied)
-                printf '%s\n' '{"type":"result","subtype":"success","is_error":true,"result":"There'"'"'s an issue with the selected model (fable)..."}'
-                ;;
-            garbage)
-                printf '%s\n' 'this is not json at all!!!'
-                ;;
-        esac
         exit 0
         ;;
     --version)

@@ -42,8 +42,10 @@ Along the way it:
 
 - **self-heals** — missing global `~/.claude/*` files are bootstrapped on the fly,
   so `tatara <name>` works even on a fresh setup;
-- **right-sizes the architect model** per account — it uses Claude Fable 5 if your
-  account has access, otherwise Opus (override with `TATARA_ARCHITECT_MODEL`);
+- **pins the architect model** — architect and architect-reviewer run on Opus
+  (`model: opus` in the agent files; a stronger-sounding model is a hypothesis
+  the review has to confirm, and in practice Opus plans came out of review with
+  fewer HIGH findings at the same cost);
 - **prepares Claude Code** — if `claude` is missing it offers to install it
   (official installer, with a y/N prompt); if you are not logged in it points you
   to `claude auth login`. This is non-blocking: the scaffold is built either way;
@@ -83,7 +85,6 @@ tatara -h | --help            help
 ### Environment variables
 
 ```
-TATARA_ARCHITECT_MODEL   force architect model: fable | opus   (default: auto-detect)
 TATARA_INTERACTIVE       1 forces the wizard, 0 disables prompts (default: auto via TTY)
 TATARA_LANG              force language: de | en               (default: auto via locale)
 PROJECTS_ROOT            base directory for new projects       (default: ~/Development)
@@ -150,9 +151,10 @@ Das Skript ist **auf Claude Code zugeschnitten**: Es schreibt `CLAUDE.md` und di
 
 - **heilt es sich selbst** — fehlende globale `~/.claude/*`-Dateien werden bei
   Bedarf angelegt, sodass `tatara <name>` auch frisch funktioniert;
-- **wählt es das Architekt-Modell passend zum Account** — Claude Fable 5, falls
-  dein Account Zugriff hat, sonst Opus (überschreibbar mit
-  `TATARA_ARCHITECT_MODEL`);
+- **legt es das Architekt-Modell fest** — Architekt und Architekt-Reviewer laufen
+  auf Opus (`model: opus` in den Agent-Dateien; ein stärker klingendes Modell ist
+  eine Hypothese, die der Review bestätigen muss, und in der Praxis kamen
+  Opus-Pläne mit weniger HIGH-Findings bei gleichen Kosten aus dem Review);
 - **bereitet es Claude Code vor** — fehlt `claude`, bietet es die Installation an
   (offizieller Installer, mit y/N-Rückfrage); bist du nicht eingeloggt, weist es
   auf `claude auth login` hin. Das blockiert nicht — das Gerüst entsteht so oder so;
@@ -192,7 +194,6 @@ tatara -h | --help             Hilfe
 ### Umgebungsvariablen
 
 ```
-TATARA_ARCHITECT_MODEL   Architekt-Modell erzwingen: fable | opus  (Default: Auto-Erkennung)
 TATARA_INTERACTIVE       1 erzwingt den Assistenten, 0 unterbindet Prompts (Default: Auto via TTY)
 TATARA_LANG              Sprache erzwingen: de | en                (Default: Auto via Locale)
 PROJECTS_ROOT            Basisverzeichnis fuer neue Projekte        (Default: ~/Development)

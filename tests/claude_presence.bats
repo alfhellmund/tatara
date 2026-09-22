@@ -363,15 +363,15 @@ _path_no_bd() {
 }
 
 # ==============================================================================
-# P3-AK-5 — claude da, NICHT eingeloggt -> Reparatur-Anleitung im Output,
+# P3-AK-5 — claude da, NICHT eingeloggt -> Login-Hinweis im Output,
 #             keine Privacy-Marker, Projekt angelegt, kein curl-Call
 # ==============================================================================
 
-@test "P3-AK-5: claude da, CLAUDE_STUB_LOGGED_IN=0 -> Output enthaelt 'claude auth login' + Reparatur-Anleitung, keine Privacy-Marker, Projekt angelegt, Exit 0, kein curl" {
+@test "P3-AK-5: claude da, CLAUDE_STUB_LOGGED_IN=0 -> Output enthaelt 'claude auth login', keine Privacy-Marker, Projekt angelegt, Exit 0, kein curl" {
     # P3-AK-5: ensure_claude erkennt 'claude vorhanden aber nicht eingeloggt' ->
-    # Warn-Ausgabe mit 'claude auth login' UND H-2-Reparatur-Anleitung
-    # (tatara --bootstrap-globals + rm + architect); keine Auth-Daten geleakt;
-    # Projekt wird angelegt; kein curl-Aufruf.
+    # Warn-Ausgabe mit 'claude auth login'; keine Auth-Daten geleakt;
+    # Projekt wird angelegt; kein curl-Aufruf. (Die Fable-Reparatur-Anleitung
+    # ist seit bbac8eb entfernt.)
     _setup_full_globals
 
     run bash -c "
@@ -389,13 +389,6 @@ _path_no_bd() {
     # Output muss 'claude auth login' enthalten
     [[ "$output" == *"claude auth login"* ]] \
         || { echo "P3-AK-5: 'claude auth login' nicht im Output. Output: $output"; false; }
-    # Output muss Reparatur-Anleitung enthalten (tatara --bootstrap-globals + rm/architect)
-    [[ "$output" == *"--bootstrap-globals"* ]] \
-        || { echo "P3-AK-5: '--bootstrap-globals' (Reparatur-Anleitung) nicht im Output. Output: $output"; false; }
-    local found_rm=0
-    [[ "$output" == *"architect"* ]] && found_rm=1
-    [ "$found_rm" -eq 1 ] \
-        || { echo "P3-AK-5: 'architect' (rm-Hinweis H-2) nicht im Output. Output: $output"; false; }
     # Keine Privacy-Marker
     [[ "$output" != *"ORG-SECRET"* ]] \
         || { echo "P3-AK-5: Privacy-Marker 'ORG-SECRET' im Output (Leak!). Output: $output"; false; }
