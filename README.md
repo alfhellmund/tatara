@@ -51,6 +51,13 @@ Along the way it:
   interactive routine that interviews you about the project idea, drafts a
   technical concept, estimates the effort and moves it into the workflow.
 
+### Example hooks
+
+`examples/hooks/` holds three further hook scripts from the book *Schein oder
+Sein* (rm-rf guard, stop notification, done-proof). They are not part of the
+scaffold; see `examples/hooks/README.md` for what they do and how to register
+them.
+
 ### Install
 
 ```bash
@@ -152,6 +159,13 @@ Das Skript ist **auf Claude Code zugeschnitten**: Es schreibt `CLAUDE.md` und di
 - **gibt es den Startschuss** — nach dem Gerüst bietet es `claude /kickoff` an,
   eine interaktive Routine, die dich zur Projektidee befragt, ein technisches
   Konzept entwirft, den Aufwand schätzt und in den Workflow überführt.
+
+### Beispiel-Hooks
+
+`examples/hooks/` enthält drei weitere Hook-Skripte aus dem Buch *Schein oder
+Sein* (rm-rf-Guard, Stop-Benachrichtigung, Done-Proof). Sie gehören nicht zum
+Gerüst; was sie tun und wie man sie registriert, steht in
+`examples/hooks/README.md`.
 
 ### Installation
 
