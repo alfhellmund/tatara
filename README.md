@@ -80,7 +80,9 @@ automatically.
 
 ```
 tatara                        interactive wizard (on a terminal); otherwise help
-tatara <NAME> [DESCRIPTION]   create a new project under ~/Development/<NAME>
+tatara <NAME> [DESCRIPTION]   create a new project under ~/Development/<NAME>;
+                              if the folder exists, only missing parts are added
+tatara --dry-run <NAME> ...   preview: show what would be created or kept, write nothing
 tatara --check                check prerequisites, Claude status, model + language
 tatara --bootstrap-globals    create missing global ~/.claude/* files
 tatara --snapshot-globals     write the current ~/.claude/* files back into the script
@@ -195,7 +197,9 @@ automatisch angelegt.
 
 ```
 tatara                         interaktiver Assistent (am Terminal); sonst Hilfe
-tatara <NAME> [BESCHREIBUNG]   neues Projekt unter ~/Development/<NAME> anlegen
+tatara <NAME> [BESCHREIBUNG]   neues Projekt unter ~/Development/<NAME> anlegen;
+                               existiert der Ordner, wird nur Fehlendes ergänzt
+tatara --dry-run <NAME> ...    Probelauf: zeigt, was angelegt oder behalten würde, schreibt nichts
 tatara --check                 Voraussetzungen, Claude-Status, Modell + Sprache
 tatara --bootstrap-globals     fehlende globale ~/.claude/*-Dateien anlegen
 tatara --snapshot-globals      aktuelle ~/.claude/*-Dateien zurück ins Skript schreiben
