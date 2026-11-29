@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Reichweite des vollen Prozesses (Stand 2026-11-29).
+# Reichweite des vollen Prozesses und Export-Hygiene (Stand 2026-11-29).
 #
 # Die lokalen Globals ordnen den vollen Ablauf (Change-Klassen, TDD Rot/Gruen,
 # Review-Pflichten) seit 2026-09-15 einem einzelnen Projekt zu. tatara exportiert
@@ -58,7 +58,7 @@ FIXTURE
 @test "SCOPE-3: eingebettete Globals sind frei von Projektnamen" {
     _run_fn "tpl_global_claude_md; tpl_global_workflow_md"
     [ "$status" -eq 0 ]
-    ! grep -q -E 'Metrys|BaroWatch' <<<"$output"
+    ! grep -q -E 'Metrys|BaroWatch' <<<"$output" || false
     grep -q 'Er gilt nur in Projekten, deren CLAUDE.md ihn ausdruecklich festlegt' <<<"$output"
 }
 
@@ -70,7 +70,7 @@ FIXTURE
     _run_fn "TATARA_LANG=en tpl_project_claude_md demo 'x'"
     [ "$status" -eq 0 ]
     grep -q '^Light process (default):' <<<"$output"
-    ! grep -q 'Global workflow applies' <<<"$output"
+    ! grep -q 'Global workflow applies' <<<"$output" || false
 }
 
 @test "SCOPE-5: Kickoff laesst den Prozess waehlen und datiert eintragen" {
@@ -79,4 +79,41 @@ FIXTURE
     grep -q 'choose the process' <<<"$output"
     grep -q 'Keep the light default unless the project is size L' <<<"$output"
     grep -q "today's date and the reason" <<<"$output"
+}
+
+@test "SCOPE-6: Kommentare behalten ihren Satzanfang, Rollen-Jargon wird allgemein" {
+    local fx="$BATS_TEST_TMPDIR/hook.sh"
+    cat > "$fx" <<'HOOK'
+# ERWEITERUNG (2026-09-01, BaroWatch): Derselbe Fehler dreimal --
+# erst die Nachfrage des PO loest die Handlung aus. Fuer den PO ist das schlimm.
+# SendMessage fehlte bis 2026-09-07 und hat die PL-Sitzung blockiert: Seit der
+# Rollentrennung ist eine Nachricht an eine Lane ihre HAEUFIGSTE Handlung — ein
+POLL="PO bleibt im Code unberuehrt"
+HOOK
+    _run_fn "sanitize_for_export < '$fx'"
+    [ "$status" -eq 0 ]
+    grep -qx '# ERWEITERUNG (2026-09-01): Derselbe Fehler dreimal --' <<<"$output"
+    grep -q 'des Nutzers loest' <<<"$output"
+    grep -q 'Fuer den Nutzer ist' <<<"$output"
+    grep -q 'koordinierende Sitzungen blockiert' <<<"$output"
+    ! grep -q -E 'BaroWatch|PL-Sitzung|Lane' <<<"$output" || false
+    grep -qx 'POLL="PO bleibt im Code unberuehrt"' <<<"$output"
+}
+
+@test "SCOPE-7: Deny-Liste faengt Rollen-Jargon, nicht aber Woerter mit PO darin" {
+    local fx="$BATS_TEST_TMPDIR/jargon.md"
+    printf '%s\n' '# der PO entscheidet' > "$fx"
+    _run_fn "assert_export_clean '$fx'"
+    [ "$status" -ne 0 ]
+    printf '%s\n' 'POSIX und EXPORT sind erlaubt' > "$fx"
+    _run_fn "assert_export_clean '$fx'"
+    [ "$status" -eq 0 ]
+}
+
+@test "SCOPE-8: eingebetteter Stop-Hook ist syntaktisch gueltig und frei von Jargon" {
+    _run_fn "tpl_global_hook_stop_absichtserklaerung"
+    [ "$status" -eq 0 ]
+    ! grep -q -E 'PL-Sitzung|Lane|BaroWatch|Metrys' <<<"$output" || false
+    printf '%s\n' "$output" > "$BATS_TEST_TMPDIR/stop.sh"
+    bash -n "$BATS_TEST_TMPDIR/stop.sh"
 }

@@ -949,6 +949,23 @@ mode_bootstrap_globals() {
 sanitize_for_export() {
   awk '
     /^# model: / { next }
+    # Kommentare zuerst umschreiben, wo das Wegfallen der ganzen Zeile einen
+    # Absatz mitten im Satz beginnen liesse: Projektname in einer Datumsklammer
+    # ("(2026-09-01, Projekt)") faellt weg, das Datum bleibt.
+    /^[ \t]*#/ {
+      while (match($0, /\([0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9], (Metrys|BaroWatch|StarPath|Boatlog|SonoScale|Schein-oder-Sein)\)/))
+        $0 = substr($0, 1, RSTART + 10) ")" substr($0, RSTART + RLENGTH)
+      # Rollen-Jargon des eigenen Setups in allgemeine Begriffe.
+      gsub(/Der PO /, "Der Nutzer "); gsub(/des PO /, "des Nutzers "); gsub(/den PO /, "den Nutzer ")
+    }
+    index($0, "# SendMessage fehlte bis 2026-09-07 und hat die PL-Sitzung blockiert:") == 1 {
+      print "# SendMessage fehlte bis 2026-09-07 und hat koordinierende Sitzungen blockiert: Fuer"
+      next
+    }
+    index($0, "# Rollentrennung ist eine Nachricht an eine Lane") == 1 {
+      print "# sie ist eine Nachricht an eine andere Sitzung die HAEUFIGSTE Handlung — ein"
+      next
+    }
     # Kommentarzeilen mit internem Bezug fallen ganz weg (z.B. der Anlass-Vermerk
     # im Stop-Hook). Nur Kommentare — Code bleibt unangetastet.
     /^[ \t]*#/ && /Metrys|metrys|BaroWatch|StarPath|Boatlog|SonoScale|Schein-oder-Sein|mac-main|Ledger|PO-Entscheid/ { next }
@@ -1002,7 +1019,7 @@ sanitize_for_export() {
 # Selbsttest des Filters: was danach noch nach Projektinterna aussieht, bricht
 # den Snapshot ab. Ohne diese Pruefung wuerde eine umformulierte Quellzeile den
 # Filter still ins Leere laufen lassen — ein Waechter, der nichts mehr faengt.
-EXPORT_DENYLIST='Metrys|metrys|BaroWatch|StarPath|Boatlog|SonoScale|Schein-oder-Sein|mac-main|Ledger|PO-Entscheid|feedback_[a-z_]*\.md|erkenntnisse|INDEX\.md'
+EXPORT_DENYLIST='Metrys|metrys|BaroWatch|StarPath|Boatlog|SonoScale|Schein-oder-Sein|mac-main|Ledger|PO-Entscheid|PL-Sitzung|Lane|(^|[^A-Za-z])PO([^A-Za-z]|$)|feedback_[a-z_]*\.md|erkenntnisse|INDEX\.md'
 assert_export_clean() {
   local datei="$1" treffer
   # grep liefert bei null Treffern Exit 1 — unter 'set -e' wuerde der Erfolgsfall
@@ -2795,14 +2812,15 @@ tpl_global_hook_stop_absichtserklaerung() {
 # Turns ("ich starte...", "ich hole ab...", "das setze ich jetzt an"), zu der
 # im selben Turn KEIN Werkzeugaufruf gehoert -- und blockiert das Turn-Ende.
 #
-# ANLASS (2026-08-23): Der PO musste zweimal nachfragen ("Laeuft was?", "Wie
+# ANLASS (2026-08-23): Der Nutzer musste zweimal nachfragen ("Laeuft was?", "Wie
 # laeuft deine Pruefung?"), weil eine Antwort den naechsten Schritt ANKUENDIGT
 # und im selben Zug NICHT ausfuehrt: "Ich lege das Raster jetzt ab und starte
 # den Durchgang" -- und der Turn endet auf reinem Text, ohne zugehoerigen
 # Bash/Write/Edit/Agent-Aufruf. Die Absicht ist beim naechsten Turn verloren;
-# erst die Nachfrage des PO loest die Handlung aus. Genau das soll dieser
+# erst die Nachfrage des Nutzers loest die Handlung aus. Genau das soll dieser
 # Waechter uebernehmen.
 #
+# ERWEITERUNG (2026-09-01): Derselbe Fehler dreimal an einem Tag --
 # und die ersten beiden Male nur mit UNPERSOENLICHEN Saetzen, die die
 # Ich-Erkennung unten nicht sieht: "Als Naechstes Phase B: ..." und "Es fehlen
 # noch B4 und B5. Danach der QA-Review." Kein "ich", kein Aktionsverb --
@@ -2811,12 +2829,13 @@ tpl_global_hook_stop_absichtserklaerung() {
 # SATZANFANG zaehlen. Ein Schlussabsatz, der den naechsten eigenen Schritt
 # benennt, ist der eigentliche Ausloeser -- nicht die Wortwahl.
 #
+# ERWEITERUNG 2 (2026-09-06): Eine andere Bauform desselben
 # Schadens -- nicht Ankuendigung ohne Tat, sondern BEHAUPTUNG ohne Tat: "Ich
 # habe den Architekten beauftragt, ..." in einem Turn, in dem kein einziger
 # Werkzeugaufruf steht. Der Wachter sah darueber hinweg, weil "ich habe" in
 # PAST_MARKERS steht und die Pruefung abschaltet -- die Vergangenheitsform war
 # als Entwarnung gedacht ("ist schon passiert"), wird hier aber zur Tarnung.
-# Fuer den PO ist diese Variante schlimmer als die Ankuendigung: eine
+# Fuer den Nutzer ist diese Variante schlimmer als die Ankuendigung: eine
 # Ankuendigung laesst sich nachfragen, eine Falschmeldung wird geglaubt.
 # Deshalb Zweig 3: Ich-Perfekt mit einem eng kuratierten DELEGATIONS- oder
 # AUSFUEHRUNGSVERB, wenn der Turn keinen Handlungsaufruf traegt. Bewusst NICHT
@@ -2955,8 +2974,8 @@ CLAIM_RE = re.compile(r"\b(ich habe|habe ich|ich hab)\b")
 # dieser Sitzung aendert oder etwas ZUSTELLT. Wer die Menge erweitert, prueft
 # gegen dieses Kriterium, nicht gegen die vorhandenen Namen.
 #
-# SendMessage fehlte bis 2026-09-07 und hat die PL-Sitzung blockiert: Seit der
-# Rollentrennung ist eine Nachricht an eine Lane ihre HAEUFIGSTE Handlung — ein
+# SendMessage fehlte bis 2026-09-07 und hat koordinierende Sitzungen blockiert: Fuer
+# sie ist eine Nachricht an eine andere Sitzung die HAEUFIGSTE Handlung — ein
 # Turn, der zwei Auftraege verschickt und sonst nichts, galt dem Waechter als
 # handlungslos und seine Meldung darueber als Falschbehauptung. Dieselbe Form,
 # die dieser Hook selbst bekaempft, nur eine Ebene hoeher: Das Messobjekt war
