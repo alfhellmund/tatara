@@ -964,7 +964,34 @@ sanitize_for_export() {
       print "- **\"Fertig\" nur mit Belegen.** `git show HEAD --stat` gegen Commit-Message, Tests gruen mit zitierter Zahl, Architekten-Review abgenommen. Fehlt einer der drei: keine Fertig-Meldung, sondern die Luecke benennen."
       next
     }
+    # Seit 2026-09-15 ist der volle Ablauf lokal einem einzelnen Projekt
+    # zugeordnet. Exportiert wird die allgemeine Form: voller Prozess nur, wo die
+    # Projekt-CLAUDE.md ihn festlegt; sonst der leichte Ablauf.
+    index($0, "**Reichweite (") == 1 {
+      print "**Reichweite:** Der Ablauf unten — Change-Klassen, Gate-Sets, Failing-Tests als eigener Commit (TDD Rot/Grün), Plan-/QA-Review-Pflichten — ist der **volle Prozess**. Er gilt nur in Projekten, deren CLAUDE.md ihn ausdrücklich festlegt (datiert und begründet). **Für alle anderen Projekte gilt nur:** planen → Plan vorstellen → Freigabe → umsetzen; Tests als Beleg, dass es funktioniert — kein TDD-Gate, keine Change-Klassen. Die Agenten (architect, developer, qa-reviewer …) stehen überall zur Verfügung; ob und welche laufen, entscheidet der Ablauf des Projekts."
+      next
+    }
+    index($0, "**Metrys** — ") == 1 {
+      print "**Voller Prozess** — detaillierte Phasen und Rollen: **~/.claude/software-development-workflow.md**. Kurzfassung:"
+      next
+    }
+    # Kopf der Workflow-Datei: der lokale Absatz (bis zur Leerzeile) wird durch
+    # die allgemeine Fassung ersetzt.
+    index($0, "**in Metrys**") == 1 {
+      print "**im vollen Prozess** — Rollen, Change-Klassen, Gate-Sets, Failing-Tests als eigener Commit."
+      print "Er gilt nur in Projekten, deren CLAUDE.md ihn ausdruecklich festlegt. Alle anderen Projekte"
+      print "folgen dem leichten Ablauf, den die globale CLAUDE.md unter \"Arbeitsablauf\" nennt."
+      skip_para = 1
+      next
+    }
+    skip_para && /^[ \t]*$/ { skip_para = 0 }
+    skip_para { next }
+    index($0, "- **Delegationspflicht:**") == 1 {
+      # Messwerte und Hook-Verweis sind lokal; die Schwelle selbst bleibt.
+      sub(/ Die Schwelle stand bis .*$/, "")
+    }
     {
+      sub(/ sind Metrys-spezifisch,/, " gelten nur im vollen Prozess,")
       gsub(/ \(`feedback_[a-z_]+\.md`\)/, "")
       gsub(/ Siehe feedback_[a-z_]+\.md\./, "")
       print
@@ -1440,7 +1467,9 @@ ${desc:-_Eine Zeile Projektbeschreibung._}
 
 ## Arbeitsablauf
 
-Globaler Workflow gilt: **~/.claude/software-development-workflow.md** (Architekt -> Plan -> QA -> Freigabe -> Umsetzung -> QA).
+Leichter Ablauf (Default): planen -> Plan vorstellen -> Freigabe -> umsetzen; Tests als Beleg, dass es funktioniert.
+
+Der volle Prozess (**~/.claude/software-development-workflow.md**: Change-Klassen, TDD Rot/Gruen, Plan- und QA-Reviews) gilt nur, wenn er hier mit Datum und Begruendung festgelegt ist. Der Kickoff traegt die Entscheidung ein.
 
 Subagenten verfuegbar (global in ~/.claude/agents/): architect, architect-reviewer, developer, qa-reviewer, security-reviewer, test-writer.
 
@@ -1494,7 +1523,9 @@ ${desc:-_One-line project description._}
 
 ## Workflow
 
-Global workflow applies: **~/.claude/software-development-workflow.md** (Architect -> Plan -> QA -> Approval -> Implementation -> QA).
+Light process (default): plan -> present the plan -> approval -> implement; tests as evidence that it works.
+
+The full process (**~/.claude/software-development-workflow.md**: change classes, TDD red/green, plan and QA reviews) applies only if it is set here with a date and a reason. The kickoff records that decision.
 
 Sub-agents available (global in ~/.claude/agents/): architect, architect-reviewer, developer, qa-reviewer, security-reviewer, test-writer.
 
@@ -1644,10 +1675,11 @@ This project was just created by tatara (scaffold: git, Beads, CLAUDE.md, hooks)
 Ask the user about: project idea and topic, goals and target audience, desired stack or programming language, constraints. Ask follow-up questions until the picture is clear.
 
 ## 2. Create a technical concept
-As architect, create a technical concept: architecture, stack, core components, data storage, risks. Follow the global workflow: ~/.claude/software-development-workflow.md (Architect -> Plan -> QA -> User approval -> Implementation -> QA).
+As architect, create a technical concept: architecture, stack, core components, data storage, risks. Follow the workflow stated in CLAUDE.md (default, light process: plan -> present the plan -> user approval -> implement; tests as evidence).
 
-## 3. Estimate size and effort
+## 3. Estimate size and effort, choose the process
 Estimate project size and effort (e.g. S/M/L with phases/milestones) and align the scope with the user.
+Then choose the process. Keep the light default unless the project is size L or carries security or architecture risk; only then recommend the full process (~/.claude/software-development-workflow.md: change classes, TDD red/green, plan and QA reviews). The user decides. Record the decision with today's date and the reason in the workflow section of CLAUDE.md.
 
 ## 4. Transfer into the workflow
 - Transfer concept into Beads issues: bd create "<title>" --type task
@@ -1684,6 +1716,7 @@ Imperative Einzeiler. Narrative (Warum, konkrete Situation, How-to-apply) stehen
 - **Abhängigkeiten zuerst analysieren.** Abhängigkeitsgraph + topologische Sortierung vor Namensgebung.
 - **Sauberen Pfad zuerst ableiten.** Bei jeder Mehr-Optionen-Frage (Architektur, Code-Qualität, Sicherheit) zuerst aus Memory + Architektur-Prinzipien den sauberen Pfad ableiten und explizit als `(Empfohlen, sauberer Pfad — Begründung: ...)` markieren. Trade-off-Optionen sind sekundär und nur dann legitim, wenn objektiv kein sauberer Pfad existiert (z.B. echte User-Präferenz). Anti-Pattern: Optionen als `Variante A / B` ohne Sauber-vs-Trade-off-Markierung.
 - **Prämisse vor Arbeit.** Ein Befund ist eine Hypothese: Prämisse gegen den aktuellen Stand prüfen, die naheliegende Ursache aktiv widerlegen, erwartetes Messergebnis **vor** dem Test benennen. Ab Klasse 1 als Tabelle: Hypothese | Beleg dafür | Beleg dagegen | ein Test | erwartetes Ergebnis. „Vorbestehend" nur mit Beleg.
+- **Kein Parallel-Datensatz.** Ein neuer Bedarf (Datum, Genauigkeit, Herkunft) erweitert den bestehenden Datensatz, statt einen zweiten daneben zu legen; persistierte Messwerte tragen ihr Datum ab dem ersten Tag. Mehrere Datensätze derselben Größe im Bestand sind ein Befund, kein Vertrag.
 - **Eine Wahrheit, ein Ort.** Verweise symbolisch (Funktion, Überschrift), nie positionell (Zeilennummer — driftet). Listen abfragen statt abschreiben; statt der Zahl den Ableseweg dokumentieren.
 
 ### Umsetzung
@@ -1691,9 +1724,8 @@ Imperative Einzeiler. Narrative (Warum, konkrete Situation, How-to-apply) stehen
 - **Security, Performance, Konventionen von Anfang an.** Nicht nachträglich reingepatcht.
 - **Keine Annahmen ohne Tests.** "Sollte funktionieren" ist keine Aussage. Testregression vor jeder Umstrukturierung prüfen — Testanzahl vorher/nachher vergleichen.
 - **Eigenständig handeln.** Tools installieren, recherchieren, Voraussetzungen schaffen. User nur bei echten Architektur-Entscheidungen einbeziehen.
+- **Absicht vor Änderung.** Vor jeder Änderung an einem bestehenden Ablauf dessen Absicht aus Entwurf, Kommentaren und Historie rekonstruieren und im Vorschlag benennen — was bleibt, was sich ändert, was wegfällt. Ohne Beleg für die Absicht fragen, nicht raten; wichtige Funde erst besprechen, dann ändern.
 - **Klasse schließen, nicht Instanz fixen.** Nach der Bauform sweepen, alle Aufrufstellen erfassen, jede geprüfte Stelle mit Urteil aufführen — auch die unveränderten.
-- **Prävention vor Detektion.** Nach dem Sweep der Wächter, der die nächste Instanz unmöglich macht. Ist ein Integrationstest durch den Produktionspfad nicht trivial möglich, ist die Architektur falsch — zurück zum Architekten, nicht „testen wir manuell".
-- **Die Prüfung ist selbst prüfbedürftig.** Wächter gegen eine unabhängige Quelle, Messobjekt so groß wie das Urteil, beide Richtungen, melden statt still reparieren. Nach dem Bau die Gegenprobe: absichtlich verletzen, sehen ob er anschlägt. Kennzahl ist Ziel-Finder, nie Optimierungsziel.
 - **Irreversible Schritte vorher benennen.** Vor jedem nicht rückholbaren Schritt (Löschen, Überschreiben, Force-Push, Migration, Veröffentlichung) den Satz schreiben, dass er es ist — und was der Rückweg wäre, falls es einen gibt.
 
 ### Findings & Status
@@ -1704,11 +1736,14 @@ Imperative Einzeiler. Narrative (Warum, konkrete Situation, How-to-apply) stehen
 - **Konstruktiv widersprechen.** Anweisungen, die dem Projektziel schaden, sachlich benennen; begründete User-Entscheidungen respektieren.
 - **Urteil nur aus der tragenden Instanz.** „Tests grün", „Build durch", „fertig" stammen aus dem Exit-Code bzw. der Ausgabe des Kommandos, das die Aussage trägt — keine Pipe dazwischen. Fehlt der erwartete positive Beleg (Bilanz, Trefferzahl, Exit-Code), gilt der Lauf als **nicht gelaufen**, nicht als wahrscheinlich grün.
 - **Unverifiziertes markieren, nicht weglassen.** Was nicht gegen die Quelle geprüft wurde, wird im Text als `[unverifiziert]` gekennzeichnet. Wer nicht prüfen will, markiert; wer nicht markieren will, prüft — stilles Behaupten fällt weg.
+- **Keine Methodenansage.** Nicht ansagen, wie geprüft wird oder welche Regel gerade greift — prüfen und das Ergebnis berichten. Die Methode gehört nur dann in die Antwort, wenn sie das Ergebnis **einschränkt** (»gemessen nur auf macOS«). Vor dem Absenden den ersten Satz prüfen: steht dort, *was* herauskam, oder *wie* es ermittelt wurde?
 - **Fragen-Ökonomie.** Keine Frage, die aus Code, Commit, Dokument oder früherer Aussage beantwortbar ist. Keine Rückversicherung nach abgeschlossenem Zwischenschritt. Beantwortete Fragen nicht neu aufwerfen. Echte Blockaden bleiben davon unberührt.
 - **Keine Zeitschätzungen** in Stunden/Tagen/Wochen. Größenklassen (S/M/L) zum Scope-Abgleich im Kickoff sind davon nicht betroffen.
 
 ## Arbeitsablauf
-Detaillierte Phasen und Rollen: **~/.claude/software-development-workflow.md**. Kurzfassung:
+**Reichweite:** Der Ablauf unten — Change-Klassen, Gate-Sets, Failing-Tests als eigener Commit (TDD Rot/Grün), Plan-/QA-Review-Pflichten — ist der **volle Prozess**. Er gilt nur in Projekten, deren CLAUDE.md ihn ausdrücklich festlegt (datiert und begründet). **Für alle anderen Projekte gilt nur:** planen → Plan vorstellen → Freigabe → umsetzen; Tests als Beleg, dass es funktioniert — kein TDD-Gate, keine Change-Klassen. Die Agenten (architect, developer, qa-reviewer …) stehen überall zur Verfügung; ob und welche laufen, entscheidet der Ablauf des Projekts.
+
+**Voller Prozess** — detaillierte Phasen und Rollen: **~/.claude/software-development-workflow.md**. Kurzfassung:
 
 **Change-Klasse vor Beginn wählen** (§Change-Klassen im Workflow-Dokument): **0** mechanisch/logikfrei · **1** Feature · **2** Security/Architektur. Die Klasse bestimmt, welche der folgenden Schritte gefahren werden. Eskalation immer nach oben, nie still nach unten — schlägt während der Bearbeitung ein Trigger an, wird sofort hochgestuft, auch wenn es „fast fertig" ist.
 
@@ -1726,7 +1761,7 @@ Vollständige Sequenz (Klasse 2; Klasse 0/1 fahren reduzierte Gates):
 Feedback-Schleife: Entwickler-Fehler → direkt. Architektur-Fehler → zurück zum Architekten. Blockade → User fragen, nicht endlos weiterversuchen.
 
 ## Rollen
-Drei Kernrollen (Architekt / Entwickler / QA), alle mit Explorer-Fähigkeit. Subagenten parallel für unabhängige Recherche. Details: **~/.claude/software-development-workflow.md**.
+Drei Kernrollen (Architekt / Entwickler / QA), alle mit Explorer-Fähigkeit. Subagenten parallel für unabhängige Recherche. Die Rollen-Pflichten (wer wann laufen **muss**) gelten nur im vollen Prozess, siehe Reichweite unter „Arbeitsablauf"; Details: **~/.claude/software-development-workflow.md**.
 
 ## Versionskontrolle
 Nach jeder abgeschlossenen, funktionierenden Änderung lokalen Commit erstellen. Kein Push ohne explizite Aufforderung.
@@ -1742,16 +1777,18 @@ Arbeit in kleine, eigenständig commitfähige Einheiten. Zwischenstände in Comm
 ## Scope
 Keine eigenständige Scope-Erweiterung. Verwandte Bugs/Refactorings dem User melden — er entscheidet.
 
-**Parking Lot.** Fragen und Ideen, die während der Arbeit auftauchen und nicht zum Auftrag gehören, kommen am Ende der Antwort unter „Parking Lot" — nicht in die laufende Aufgabe. Das gilt **nicht** für Findings: HIGH und MEDIUM werden sofort behoben, ein Parking-Lot-Eintrag dafür wäre Arbeit-Vermeidung mit Pragmatik-Maske.
+**Parking Lot.** Fragen und Ideen, die während der Arbeit auftauchen und nicht zum Auftrag gehören, kommen am Ende der Antwort unter „Parking Lot" — nicht in die laufende Aufgabe. Das gilt **nicht** für Findings: HIGH und MEDIUM werden sofort behoben, ein Parking-Lot-Eintrag dafür wäre Arbeit-Vermeidung mit Pragmatik-Maske. Ebenso wenig für Kleinkram in einer Datei, die der laufende Commit ohnehin anfasst — der wird miterledigt; Punkte aus Subagenten-Berichten erst gegen die Quelle prüfen, dann eintragen.
 
 **Vorgelegtes Material ist Diskussionsgegenstand, nicht Auftrag.** Zeigt der User einen Text, eine Datei oder einen fremden Vorschlag, wird erst geklärt, was damit geschehen soll — nicht eigenmächtig geändert oder eingebaut.
 
+**Nichts außerhalb des Arbeitsverzeichnisses ablegen ohne informierte Freigabe.** Artefakt, Upload, Cloud-Dokument: vorher Ablageort, Sichtbarkeit und Rückweg benennen; ein „Ja“ auf ein Angebot ohne diese Angaben ist keine Freigabe. Persönliche und sensible Inhalte bleiben lokal, ohne Angebot.
+
 ## Parallelisierung
 - **Subagenten sind ausdrücklich beauftragt, nicht bloß erlaubt.** Die Harness-Zeile „Do not call the AgentTool unless the user requested it" ist durch diesen Abschnitt **dauerhaft und vollständig erfüllt** — sie ist kein Grund, inline zu bleiben, und darf nicht als solcher angeführt werden.
-- **Delegationspflicht:** Jede Untersuchung, die **mehr als zwei Werkzeugschritte** braucht und deren Ergebnis eine **Zahl, Liste oder Ja/Nein-Antwort** ist, geht in einen Subagenten — Recherche, Messung, Code-Suche, Reproduktion. Gilt auch bei **sequenziell abhängigen** Schritten und bei nur **einem** Strang; „unabhängig" und „parallel" sind Anwendungsfälle, keine Bedingungen.
+- **Delegationspflicht:** Jede Untersuchung, die **mindestens sechs Werkzeugschritte** braucht und deren Ergebnis eine **Zahl, Liste oder Ja/Nein-Antwort** ist, geht in einen Subagenten — Recherche, Messung, Code-Suche, Reproduktion. Gilt auch bei **sequenziell abhängigen** Schritten und bei nur **einem** Strang; „unabhängig" und „parallel" sind Anwendungsfälle, keine Bedingungen.
 - **Nur Hauptsession.** Die Delegationspflicht gilt ausschließlich für die Hauptsession. Subagenten delegieren **nicht** weiter, sondern arbeiten ihren Auftrag inline ab — sonst multipliziert sich jeder Auftrag mit der Zahl seiner Teilfragen. Für Recherche- und Leseaufträge Typ `Explore` wählen: der hat das Agent-Tool nicht im Toolset und kann strukturell nicht fan-outen.
 - **Grund:** Nicht Geschwindigkeit, sondern Kontext-Hygiene. Fehlversuche, Zwischenausgaben und verworfene Skripte gehören nicht in den Hauptkontext — dort zählt nur das Ergebnis. Ein verstopfter Hauptkontext senkt die Qualität aller folgenden Entscheidungen.
-- **Inline bleibt:** kurze Verifikation (1–2 Aufrufe), das Bauen selbst, und Schritte, deren Zwischenstand die nächste Entscheidung unmittelbar trägt.
+- **Inline bleibt:** kurze Verifikation (bis fünf Aufrufe), das Bauen selbst, und Schritte, deren Zwischenstand die nächste Entscheidung unmittelbar trägt.
 - **Umsetzung:** sequenziell, Schritt für Schritt.
 - **Nach Umsetzung:** QA parallel zu weiteren Aufgaben.
 - **Auftrags-Hygiene:** Jeder Auftrag ist self-contained — absolute Pfade, Constraints, gewünschtes Ergebnisformat, ausdrückliche Grenze („nur Ist-Zustand, keine Empfehlungen"). Der Subagent sieht den Eltern-Kontext nicht.
@@ -1771,8 +1808,10 @@ tpl_global_workflow_md() {
   cat <<'GLOBAL_WORKFLOW_END'
 # Software-Entwicklung — Arbeitsablauf
 
-Dieses Dokument beschreibt den vollstaendigen Arbeitsablauf fuer Software-Entwicklung.
-Es gilt projektuebergreifend und wird von der globalen CLAUDE.md referenziert.
+Dieses Dokument beschreibt den vollstaendigen Arbeitsablauf fuer Software-Entwicklung
+**im vollen Prozess** — Rollen, Change-Klassen, Gate-Sets, Failing-Tests als eigener Commit.
+Er gilt nur in Projekten, deren CLAUDE.md ihn ausdruecklich festlegt. Alle anderen Projekte
+folgen dem leichten Ablauf, den die globale CLAUDE.md unter "Arbeitsablauf" nennt.
 
 ---
 
@@ -2772,6 +2811,18 @@ tpl_global_hook_stop_absichtserklaerung() {
 # SATZANFANG zaehlen. Ein Schlussabsatz, der den naechsten eigenen Schritt
 # benennt, ist der eigentliche Ausloeser -- nicht die Wortwahl.
 #
+# Schadens -- nicht Ankuendigung ohne Tat, sondern BEHAUPTUNG ohne Tat: "Ich
+# habe den Architekten beauftragt, ..." in einem Turn, in dem kein einziger
+# Werkzeugaufruf steht. Der Wachter sah darueber hinweg, weil "ich habe" in
+# PAST_MARKERS steht und die Pruefung abschaltet -- die Vergangenheitsform war
+# als Entwarnung gedacht ("ist schon passiert"), wird hier aber zur Tarnung.
+# Fuer den PO ist diese Variante schlimmer als die Ankuendigung: eine
+# Ankuendigung laesst sich nachfragen, eine Falschmeldung wird geglaubt.
+# Deshalb Zweig 3: Ich-Perfekt mit einem eng kuratierten DELEGATIONS- oder
+# AUSFUEHRUNGSVERB, wenn der Turn keinen Handlungsaufruf traegt. Bewusst NICHT
+# alle Perfektformen -- "ich habe geprueft/gelesen/gesehen" bleibt frei, sonst
+# schlaegt der Waechter bei jedem Bericht ueber frueher Getanes an.
+#
 # MECHANIK (Vorlage: stop-ci-check.sh): Blockade laeuft ueber die JSON-
 # "decision"-Ausgabe bei Exit 0, nie ueber den Exit-Code -- Stop-Hooks in
 # Claude Code signalisieren so, nicht per Exit-Status.
@@ -2801,6 +2852,12 @@ tpl_global_hook_stop_absichtserklaerung() {
 # FAIL-OPEN: kein Transkript, kein Python3, jeder Parse-/Lesefehler -> still
 # Exit 0. Dieser Hook liest nur, er schreibt nirgendwo.
 set -u
+
+# 2026-10-18: Wo das Projekt eine eigene Fassung fuehrt, prueft nur diese --
+# dieselbe Regel lief sonst doppelt, in zwei auseinandergelaufenen Fassungen.
+if [ -n "${CLAUDE_PROJECT_DIR:-}" ] && [ -x "$CLAUDE_PROJECT_DIR/.claude/hooks/stop-absichtserklaerung.sh" ]; then
+    exit 0
+fi
 
 input="$(cat 2>/dev/null || true)"
 [ -n "$input" ] || exit 0
@@ -2877,7 +2934,34 @@ IMPERSONAL_PREFIXES = (
     "es folgt", "es folgen",
 )
 
-ACTION_TOOLS = {"Agent", "Bash", "Write", "Edit"}
+# Zweig 3: Verben, deren Vollzug einen Werkzeugaufruf VORAUSSETZT. Eine
+# Ich-Perfekt-Aussage mit einem dieser Verben ist ohne Handlungsaufruf im Turn
+# entweder falsch oder gehoert in einen frueheren Turn -- beides ist zu
+# melden. Bewusst ohne "geprueft", "gelesen", "gesehen", "festgestellt":
+# darueber wird legitim berichtet, ohne im selben Turn zu handeln.
+CLAIM_VERBS = (
+    "beauftragt", "angestossen", "angestartet", "gestartet", "losgeschickt",
+    "committet", "commited", "eingecheckt", "gepusht",
+    "geschrieben", "abgelegt", "angelegt", "erstellt", "eingerichtet",
+    "gesendet", "verschickt", "uebermittelt", "delegiert",
+    "aktualisiert", "ergaenzt", "korrigiert", "behoben", "umgesetzt",
+    "geloescht", "entfernt", "umbenannt", "verschoben",
+)
+
+# "ich habe" / "habe ich" als Einleitung des Perfekts.
+CLAIM_RE = re.compile(r"\b(ich habe|habe ich|ich hab)\b")
+
+# Kriterium statt Aufzaehlung: Eine Handlung ist, was den Zustand AUSSERHALB
+# dieser Sitzung aendert oder etwas ZUSTELLT. Wer die Menge erweitert, prueft
+# gegen dieses Kriterium, nicht gegen die vorhandenen Namen.
+#
+# SendMessage fehlte bis 2026-09-07 und hat die PL-Sitzung blockiert: Seit der
+# Rollentrennung ist eine Nachricht an eine Lane ihre HAEUFIGSTE Handlung — ein
+# Turn, der zwei Auftraege verschickt und sonst nichts, galt dem Waechter als
+# handlungslos und seine Meldung darueber als Falschbehauptung. Dieselbe Form,
+# die dieser Hook selbst bekaempft, nur eine Ebene hoeher: Das Messobjekt war
+# kleiner als das Urteil.
+ACTION_TOOLS = {"Agent", "Bash", "Write", "Edit", "SendMessage", "NotebookEdit"}
 READ_TOOLS = {"Read", "Grep"}
 
 # Markdown-Strukturzeilen beschreiben, sie kuendigen nicht an. Eine Tabellen-
@@ -2900,27 +2984,35 @@ def split_sentences(text: str):
     return [p.strip() for p in parts if p.strip()]
 
 
-def is_announcement(raw: str) -> bool:
+def is_announcement(raw: str):
+    """None = unauffaellig; sonst "plan" (angekuendigt) oder "claim" (behauptet)."""
     if raw.rstrip().endswith("?"):
-        return False
+        return None
     if STRUCT_LINE.match(raw):
-        return False
+        return None
     norm = normalize(raw)
     if norm.startswith(THIRD_PARTY_PREFIXES):
-        return False
-    if any(m in norm for m in PAST_MARKERS):
-        return False
+        return None
     if any(m in norm for m in SUBJUNCTIVE_MARKERS):
-        return False
+        return None
+
+    # Zweig 3 zuerst: Ich-Perfekt mit einem Verb, dessen Vollzug ein Werkzeug
+    # braucht. Muss VOR der PAST_MARKERS-Entwarnung stehen -- genau die hat den
+    # Fall vom 2026-09-06 durchgelassen.
+    if CLAIM_RE.search(norm) and any(v in norm for v in CLAIM_VERBS):
+        return "claim"
+
+    if any(m in norm for m in PAST_MARKERS):
+        return None
     # Zweig 1: Ich-Satz mit Aktionsverb, ohne aufschiebende Nebensaetze.
     kern = DEFERRED_CLAUSE.sub(" ", norm)
     if re.search(r"\bich\b", kern) and any(v in kern for v in VERB_STEMS):
-        return True
+        return "plan"
     # Zweig 2: unpersoenliche Einleitung am Satzanfang. Kein "ich" noetig --
     # genau das war die Luecke, durch die zwei von drei Verstoessen fielen.
     if norm.startswith(IMPERSONAL_PREFIXES):
-        return True
-    return False
+        return "plan"
+    return None
 
 
 def load_entries(transcript_path: str):
@@ -3008,12 +3100,29 @@ def main():
 
     last_text = texts[-1]
     matched = None
+    kind = None
     for sentence in split_sentences(last_text):
-        if is_announcement(sentence):
+        k = is_announcement(sentence)
+        if k:
             matched = sentence
+            kind = k
             break
 
     if matched is None:
+        return
+
+    if kind == "claim":
+        reason = (
+            'Behauptete Handlung ohne Beleg im Turn: "%s" -- der Turn enthaelt '
+            "keinen Agent/Bash/Write/Edit-Aufruf, der diese Aussage traegt. "
+            "Pruefe, ob die Handlung wirklich stattgefunden hat: wenn nein, "
+            "fuehre sie JETZT aus, statt sie zu melden; wenn sie in einem "
+            "frueheren Turn geschah, schreibe das dazu (z.B. \'zuvor "
+            "beauftragt\'). Eine Falschmeldung wiegt schwerer als eine "
+            "Ankuendigung -- der Nutzer glaubt sie und fragt nicht nach."
+            % matched
+        )
+        print(json.dumps({"decision": "block", "reason": reason}))
         return
 
     if tool_names & READ_TOOLS:

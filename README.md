@@ -51,7 +51,12 @@ Along the way it:
   to `claude auth login`. This is non-blocking: the scaffold is built either way;
 - **kicks off** — after the scaffold it offers to launch `claude /kickoff`, an
   interactive routine that interviews you about the project idea, drafts a
-  technical concept, estimates the effort and moves it into the workflow.
+  technical concept, estimates the effort and moves it into the workflow;
+- **keeps the process light by default** — new projects get *plan → present →
+  approve → implement*, with tests as evidence. The full process (change classes,
+  TDD red/green, plan and QA reviews in `~/.claude/software-development-workflow.md`)
+  is opt-in: the kickoff recommends it only for size L or security/architecture
+  risk and records the decision, dated, in the project's `CLAUDE.md`.
 
 ### Example hooks
 
@@ -160,7 +165,13 @@ Das Skript ist **auf Claude Code zugeschnitten**: Es schreibt `CLAUDE.md` und di
   auf `claude auth login` hin. Das blockiert nicht — das Gerüst entsteht so oder so;
 - **gibt es den Startschuss** — nach dem Gerüst bietet es `claude /kickoff` an,
   eine interaktive Routine, die dich zur Projektidee befragt, ein technisches
-  Konzept entwirft, den Aufwand schätzt und in den Workflow überführt.
+  Konzept entwirft, den Aufwand schätzt und in den Workflow überführt;
+- **hält es den Ablauf standardmäßig leicht** — neue Projekte bekommen *planen →
+  vorstellen → Freigabe → umsetzen*, Tests als Beleg. Der volle Prozess
+  (Change-Klassen, TDD Rot/Grün, Plan- und QA-Reviews in
+  `~/.claude/software-development-workflow.md`) ist opt-in: Der Kickoff schlägt ihn
+  nur bei Größe L oder Security-/Architektur-Risiko vor und trägt die Entscheidung
+  datiert in die Projekt-`CLAUDE.md` ein.
 
 ### Beispiel-Hooks
 
