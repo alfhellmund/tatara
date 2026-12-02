@@ -33,7 +33,8 @@ with:
     skills/kickoff/SKILL.md      kickoff routine, launched via claude /kickoff
   CLAUDE.md                      project guidance with build/stack placeholders
   README.md                      minimal, name + description
-  .gitignore                     macOS / IDE / secrets defaults
+  .gitignore                     macOS / Windows / IDE / secrets defaults
+  .gitattributes                 shell scripts with LF (hooks on Windows)
 ```
 
 It is **Claude Code-centric**: it writes `CLAUDE.md` plus the `.claude/`
@@ -106,11 +107,18 @@ Force it with `TATARA_LANG=de` or `TATARA_LANG=en`.
 
 ### Requirements
 
-Runs on **macOS** and **Linux** (bash 3.2+). Windows is supported via **WSL**
-(no native port). Missing `git` and `bd` are installed on demand (with a y/N
-prompt) via Homebrew (macOS) or `apt` / `dnf` / `pacman` / `zypper` (Linux); on
-Linux without Homebrew, `bd` uses the official Beads install script. The only
-prerequisite you install yourself is a package manager (macOS: Homebrew).
+Runs on **macOS**, **Linux** (bash 3.2+) and **Windows** — there in **Git Bash**
+(comes with Git for Windows) or in **WSL**. Missing `git` and `bd` are installed
+on demand (with a y/N prompt) via Homebrew (macOS), `apt` / `dnf` / `pacman` /
+`zypper` (Linux) or `winget` / `scoop` (Windows); on Linux without Homebrew, `bd`
+uses the official Beads install script, on Windows the official PowerShell
+script. The only prerequisite you install yourself is a package manager (macOS:
+Homebrew) — on Windows, Git for Windows. `--snapshot-globals` is not supported
+on Windows.
+
+Windows support is tested in CI under Git Bash with stubbed installers; the real
+installers (`install.ps1`) and `bd init` on Windows have not been run by the
+test suite.
 
 `jq` is required for two things: `--snapshot-globals` reads the hook registration
 out of `~/.claude/settings.json`, and `--bootstrap-globals` merges it back in. The
@@ -149,7 +157,8 @@ legt direkt an. tatara erstellt `~/Development/<name>/` und richtet es ein mit:
     skills/kickoff/SKILL.md      Kickoff-Routine, Start via claude /kickoff
   CLAUDE.md                      Projekt-Leitfaden mit Build-/Stack-Platzhaltern
   README.md                      minimal, Name + Beschreibung
-  .gitignore                     macOS- / IDE- / Secrets-Standard
+  .gitignore                     macOS- / Windows- / IDE- / Secrets-Standard
+  .gitattributes                 Shell-Skripte mit LF (Hooks unter Windows)
 ```
 
 Das Skript ist **auf Claude Code zugeschnitten**: Es schreibt `CLAUDE.md` und die
@@ -223,12 +232,18 @@ funktioniert offline. Erzwingen mit `TATARA_LANG=de` oder `TATARA_LANG=en`.
 
 ### Voraussetzungen
 
-Läuft auf **macOS** und **Linux** (bash 3.2+). Windows wird über **WSL**
-unterstützt (kein nativer Port). Fehlende Tools `git` und `bd` werden bei Bedarf
-(mit y/N-Rückfrage) installiert — via Homebrew (macOS) oder `apt` / `dnf` /
-`pacman` / `zypper` (Linux); auf Linux ohne Homebrew zieht `bd` das offizielle
-Beads-Install-Skript. Einzige selbst zu installierende Voraussetzung ist ein
-Paketmanager (macOS: Homebrew).
+Läuft auf **macOS**, **Linux** (bash 3.2+) und **Windows** — dort in **Git Bash**
+(kommt mit Git for Windows) oder in **WSL**. Fehlende Tools `git` und `bd` werden
+bei Bedarf (mit y/N-Rückfrage) installiert — via Homebrew (macOS), `apt` / `dnf`
+/ `pacman` / `zypper` (Linux) oder `winget` / `scoop` (Windows); auf Linux ohne
+Homebrew zieht `bd` das offizielle Beads-Install-Skript, unter Windows das
+offizielle PowerShell-Skript. Einzige selbst zu installierende Voraussetzung ist
+ein Paketmanager (macOS: Homebrew) — unter Windows Git for Windows.
+`--snapshot-globals` wird unter Windows nicht unterstützt.
+
+Die Windows-Unterstützung wird in CI unter Git Bash mit gestubbten Installern
+getestet; die echten Installer (`install.ps1`) und `bd init` unter Windows hat die
+Testsuite nicht ausgeführt.
 
 `jq` wird an zwei Stellen gebraucht: `--snapshot-globals` liest die
 Hook-Registrierung aus `~/.claude/settings.json`, `--bootstrap-globals` mischt sie
