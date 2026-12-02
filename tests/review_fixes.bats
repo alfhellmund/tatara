@@ -9,8 +9,8 @@
 # PATH-Isolation: Stubs-DIR wird in STUB_PATH eingebunden; Tests mit echtem git
 # verwenden _path_real_git() wie in kickoff.bats.
 
-TATARA="/Users/alfhellmund/Development/tatara/tatara"
-STUBS_DIR="/Users/alfhellmund/Development/tatara/tests/stubs"
+TATARA="$(cd "$BATS_TEST_DIRNAME/.." && pwd)/tatara"
+STUBS_DIR="$BATS_TEST_DIRNAME/stubs"
 
 setup() {
     # KEIN TATARA_LANG-Pinning — jeder Test setzt Sprache/Locale selbst.

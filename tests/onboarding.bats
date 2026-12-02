@@ -12,8 +12,8 @@
 # Unit-Tests sourcen tatara mit dem Idiom aus model_policy.bats:
 #   main(){ :; }; source '$TATARA'; set +euo pipefail; <fn>
 
-TATARA="/Users/alfhellmund/Development/tatara/tatara"
-STUBS_DIR="/Users/alfhellmund/Development/tatara/tests/stubs"
+TATARA="$(cd "$BATS_TEST_DIRNAME/.." && pwd)/tatara"
+STUBS_DIR="$BATS_TEST_DIRNAME/stubs"
 
 setup() {
     export TATARA_LANG=de   # Phase 5: Bestandstests deterministisch deutsch (locale-unabhaengig)

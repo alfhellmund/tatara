@@ -6,7 +6,7 @@
 # die allgemeine Form: leichter Ablauf als Default, voller Prozess nur per
 # datiertem Eintrag in der Projekt-CLAUDE.md, den der Kickoff vorschlaegt.
 
-TATARA="/Users/alfhellmund/Development/tatara/tatara"
+TATARA="$(cd "$BATS_TEST_DIRNAME/.." && pwd)/tatara"
 
 _run_fn() {
     # Idiom aus model_policy.bats: main als No-op, dann sourcen.

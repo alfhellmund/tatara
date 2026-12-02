@@ -1,0 +1,4 @@
+# Alles Text mit LF auschecken — auch unter Git for Windows (core.autocrlf=true).
+# Sonst bekommen tatara, die Hooks und die Test-Stubs CRLF, und Bash scheitert
+# mit "$'\r': command not found".
+* text=auto eol=lf
