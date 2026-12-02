@@ -133,6 +133,12 @@ msg_fmt() {
     confirm_bd_script)
       de='bd via offizielles Beads-Skript installieren (curl | bash von gastownhall/beads)?'
       en='Install bd via official Beads script (curl | bash from gastownhall/beads)?' ;;
+    warn_bd_path_win)
+      de='bd liegt in %s und ist nicht im PATH — fuer diesen Lauf ergaenzt. Dauerhaft (PowerShell): [Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path","User") + ";%s", "User")'
+      en='bd is in %s, which is not in PATH — added for this run. Permanently (PowerShell): [Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path","User") + ";%s", "User")' ;;
+    warn_no_powershell)
+      de='powershell nicht gefunden — der offizielle Installer laesst sich nicht starten.'
+      en='powershell not found — the official installer cannot be started.' ;;
     confirm_bd_script_win)
       de='bd fehlt — via offizielles Beads-Skript installieren (PowerShell: irm | iex von gastownhall/beads)?'
       en='bd missing — install via official Beads script (PowerShell: irm | iex from gastownhall/beads)?' ;;
@@ -631,8 +637,23 @@ require_supported_os() {
 # Fuehrt einen offiziellen PowerShell-Installer aus (nur Windows).
 # MSYS-Pfadumsetzung aus: das Kommando ist kein Pfad und soll unveraendert ankommen.
 run_ps_installer() {
+  if ! command -v powershell >/dev/null 2>&1; then
+    warn "$(msg warn_no_powershell)"
+    return 1
+  fi
   MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' \
     powershell -NoProfile -Command "irm '$1' | iex"
+}
+
+# Zielverzeichnis des offiziellen Beads-Installers unter Windows
+# (install.ps1: $env:LOCALAPPDATA\Programs\bd) als POSIX-Pfad. Der Installer
+# traegt es NICHT in den PATH ein, er warnt nur. Rueckgabe 1, wenn unbekannt.
+bd_win_dir() {
+  [[ -n "${LOCALAPPDATA:-}" ]] || return 1
+  local base
+  base="$(cygpath -u "$LOCALAPPDATA" 2>/dev/null)" || return 1
+  [[ -n "$base" ]] || return 1
+  printf '%s/Programs/bd' "$base"
 }
 
 # Einzige TTY-Naht: prueft ob tatara interaktiv laeuft.
@@ -727,7 +748,17 @@ ensure_bd() {
     confirm "$(msg confirm_bd_script_win)" \
       || err "$(msg err_bd_required_manual)"
     log "powershell -NoProfile -Command \"irm '$BEADS_INSTALL_URL_WIN' | iex\""
-    run_ps_installer "$BEADS_INSTALL_URL_WIN"
+    run_ps_installer "$BEADS_INSTALL_URL_WIN" \
+      || err "$(msg err_bd_required_manual)"
+    hash -r 2>/dev/null || true
+    # Der Installer legt bd ausserhalb des PATH ab: fuer diesen Lauf ergaenzen
+    # und erklaeren, wie es dauerhaft in den Benutzer-PATH kommt.
+    local bddir
+    if ! check_bd && bddir="$(bd_win_dir)" \
+       && [[ -x "$bddir/bd.exe" || -x "$bddir/bd" ]]; then
+      PATH="$PATH:$bddir"
+      warn "$(msg warn_bd_path_win "$bddir" "$LOCALAPPDATA\\Programs\\bd")"
+    fi
   elif [[ "$OS" == Darwin ]] || command -v brew >/dev/null 2>&1; then
     command -v brew >/dev/null 2>&1 \
       || err "$(msg err_pkg_no_brew "bd")"
@@ -1383,8 +1414,11 @@ kickoff_handoff() {
     shopt -s execfail 2>/dev/null || true  # exec-Fail beendet die Shell NICHT
     set +e                                 # ... und loest unter set -e keinen Abbruch aus,
     # MSYS (Git Bash) schriebe "/kickoff" beim Start des nativen claude.exe zu
-    # einem Windows-Pfad um (C:/Program Files/Git/kickoff); ausserhalb von MSYS wirkungslos.
-    MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' \
+    # einem Windows-Pfad um (C:/Program Files/Git/kickoff). Nur dieses Praefix
+    # ausnehmen: die Variable erbt die ganze Claude-Session (auch ihre Git-Bash-
+    # Shells) — ein globales MSYS_NO_PATHCONV=1 braeche dort jede Pfadumsetzung.
+    # Ausserhalb von MSYS wirkungslos.
+    MSYS2_ARG_CONV_EXCL='/kickoff' \
       exec claude "/kickoff"                #     damit der Fallback erreichbar bleibt
     warn "$(msg warn_claude_start_failed)"
     kickoff_instructions "$target"; return 0
@@ -1445,7 +1479,7 @@ mode_tatara() {
   if [[ "$DRY_RUN" == "1" && $adopt -eq 0 ]]; then
     local p
     info "$(msg info_would_git_init)"
-    for p in README.md CLAUDE.md .gitignore .claude/settings.json \
+    for p in README.md CLAUDE.md .gitignore .gitattributes .claude/settings.json \
              .claude/hooks/post-commit-verify.sh .claude/skills/kickoff/SKILL.md; do
       info "$(msg info_would_create "$p")"
     done
@@ -1479,7 +1513,12 @@ mode_tatara() {
   scaffold_file README.md   tpl_readme_md         "$name" "$desc" || true
   scaffold_file CLAUDE.md   tpl_project_claude_md "$name" "$desc" || true
   scaffold_file .gitignore  tpl_gitignore                        || true
-  scaffold_file .gitattributes tpl_gitattributes                   || true
+  # Nur fuer neue Projekte: In einem bestehenden Repo wuerde eol=lf vorhandene
+  # CRLF-Skripte des Nutzers sofort als geaendert markieren — dessen
+  # Zeilenenden-Politik gehoert dem Projekt.
+  if [[ $adopt -eq 0 ]]; then
+    scaffold_file .gitattributes tpl_gitattributes || true
+  fi
 
   log "$(msg log_write_claude_files)"
   scaffold_file .claude/settings.json tpl_claude_settings_json || true

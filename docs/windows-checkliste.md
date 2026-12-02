@@ -1,6 +1,6 @@
 # Windows-Checkliste: einmaliger Durchlauf auf echtem Windows
 
-Die CI-Suite prüft tatara unter Git Bash, aber mit gestubbten Installern. Diese
+Die CI-Suite prüft `tatara-universal` unter Git Bash, aber mit gestubbten Installern. Diese
 Checkliste deckt ab, was nur auf einem echten Rechner sichtbar wird: die
 offiziellen Installer, PATH nach der Installation, `bd init`, Login und Kickoff.
 
@@ -27,7 +27,8 @@ Bei jeder Abweichung: Befehl, vollständige Ausgabe und Schrittnummer notieren.
 | 8 | Git Bash schließen, neu öffnen; `claude --version` | Version wird angezeigt (sonst: `echo $PATH` notieren — enthält es `~/.local/bin`?) |
 | 9 | `claude auth login` | Browser-Login klappt; `claude auth status` zeigt `"loggedIn": true` |
 | 10 | `./tatara-universal demo "Windows-Probe"` | Rückfrage bd-Installation (PowerShell, gastownhall/beads); mit `y` beantworten |
-| 10a | | Beads-Installer läuft durch; danach „bd installiert“ — **oder** Abbruch „bd nach Installation nicht im PATH“. Dann Shell neu öffnen, `bd --version` prüfen, Schritt 10 wiederholen |
+| 10a | | Beads-Installer läuft durch; danach Warnung „bd liegt in …/Programs/bd und ist nicht im PATH — für diesen Lauf ergänzt“ mit PowerShell-Befehl für den dauerhaften Eintrag, dann „bd installiert“ |
+| 10a' | Den PowerShell-Befehl aus der Warnung in einer PowerShell ausführen, Git Bash neu öffnen, `bd --version` | Version wird angezeigt |
 | 10b | | Projekt unter `~/Development/demo` angelegt; `bd init` ohne Fehler; Initial-Commit |
 | 10c | | Rückfrage Kickoff; mit `y` beantworten → claude startet **direkt im Kickoff** (nicht: Fehlermeldung zu `C:/Program Files/Git/kickoff`) |
 | 11 | claude beenden; `cd ~/Development/demo && git ls-files -s .claude/hooks/post-commit-verify.sh` | Modus `100755` |
@@ -42,9 +43,14 @@ Bei jeder Abweichung: Befehl, vollständige Ausgabe und Schrittnummer notieren.
 - **3, 12 mit CRLF:** `.gitattributes` greift nicht. Bitte `git config core.autocrlf` notieren.
 - **7a/10a ohne Installation:** Der PowerShell-Aufruf scheitert, z. B. wegen
   Execution Policy oder Proxy. Bitte die Ausgabe der PowerShell notieren.
-- **8/10a nicht im PATH:** Das ist zu erwarten. Die Installer schreiben den PATH
-  für neue Shells, nicht für die laufende. Ein Fehler ist es nur, wenn `claude`
-  bzw. `bd` auch in einer neuen Git Bash fehlen.
-- **10c mit Pfad-Fehler:** Die MSYS-Pfadumsetzung greift trotz `MSYS_NO_PATHCONV`.
+- **8 nicht im PATH:** Das ist für die laufende Shell zu erwarten. Ein Fehler
+  ist es nur, wenn `claude` auch in einer neuen Git Bash fehlt.
+- **10a ohne Warnung, aber Abbruch „bd nach Installation nicht im PATH“:** Der
+  Beads-Installer hat bd nicht unter `%LOCALAPPDATA%\Programs\bd` abgelegt
+  (z. B. Fallback auf `go install`). Bitte die Installer-Ausgabe notieren.
+- **10c mit Pfad-Fehler:** Git Bash wertet `MSYS2_ARG_CONV_EXCL` nicht aus.
+  tatara setzt bewusst nur diese Variable und nur für `/kickoff`, weil die
+  Claude-Session sie erbt; ob Git for Windows sie beachtet, klärt erst dieser
+  Schritt.
 - **15 ohne Hook-Kontext:** Claude Code führt den Hook nicht in Git Bash aus.
   Bitte `claude --debug` und die Hook-Zeilen der Ausgabe notieren.

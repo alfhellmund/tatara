@@ -42,7 +42,15 @@ _setup_full_globals() {
         printf '#!/usr/bin/env bash\nexit 0\n' > "$d/hooks/$a"
         chmod +x "$d/hooks/$a"
     done
-    printf '{"hooks":{}}\n' > "$d/settings.json"
+    # Hook-Registrierung gehoert zu den Globals (sonst meldet --check sie als fehlend).
+    cat > "$d/settings.json" <<'SETTINGS_FIXTURE'
+{
+  "hooks": {
+    "PostToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "$HOME/.claude/hooks/post-commit-verify.sh" } ] } ],
+    "Stop": [ { "hooks": [ { "type": "command", "command": "$HOME/.claude/hooks/stop-absichtserklaerung.sh" } ] } ]
+  }
+}
+SETTINGS_FIXTURE
 }
 
 # Baut ein bin-Verzeichnis und gibt einen PATH aus, der damit beginnt.
@@ -77,12 +85,6 @@ _win_path() {
         clean="${clean:+$clean:}$dir"
     done
     printf '%s' "$bin:$clean"
-}
-
-# Sourct tatara mit gesetztem OS und fuehrt den Rest als Bash-Code aus.
-_win_unit() {
-    local os="$1" code="$2"
-    bash -c "main(){ :; }; source '$TATARA'; set +euo pipefail; OS='$os'; $code" 2>&1
 }
 
 # ==============================================================================
@@ -155,6 +157,7 @@ _win_unit() {
     local p; p="$(_win_path "$WIN_UNAME" git curl powershell)"
     run env PATH="$p" TATARA_INTERACTIVE=1 bash -c "main(){ :; }; source '$TATARA'; ensure_bd" <<< "n"
     [ "$status" -eq 1 ] || { echo "Exit $status erwartet 1, Output: $output"; false; }
+    [[ "$output" == *"bd wird benoetigt"* ]] || { echo "Abbruchmeldung fehlt: $output"; false; }
     [ ! -s "$PS_STUB_LOG" ] || { echo "powershell trotz Nein aufgerufen"; false; }
 }
 
@@ -195,6 +198,7 @@ _win_unit() {
     _setup_full_globals
     local p; p="$(_win_path "$WIN_UNAME" git bd curl)"
     run env PATH="$p" bash "$TATARA" --check
+    [ "$status" -eq 0 ] || { echo "Exit $status erwartet 0 (claude ist Soft-Check), Output: $output"; false; }
     [[ "$output" == *"https://claude.ai/install.ps1"* ]] || { echo "install.ps1 fehlt: $output"; false; }
 }
 
@@ -202,7 +206,7 @@ _win_unit() {
 # Kickoff: MSYS-Pfadumsetzung fuer "/kickoff" abgeschaltet
 # ==============================================================================
 
-@test "WIN-13: kickoff startet claude mit /kickoff und MSYS_NO_PATHCONV=1" {
+@test "WIN-13: kickoff startet claude mit /kickoff; nur /kickoff von der MSYS-Pfadumsetzung ausgenommen" {
     local p; p="$(_win_path "$WIN_UNAME" git bd)"
     local bin="$BATS_TEST_TMPDIR/winbin"
     cat > "$bin/claude" <<EOF
@@ -217,7 +221,8 @@ EOF
     mkdir -p "$BATS_TEST_TMPDIR/proj"
     run env PATH="$p" TATARA_INTERACTIVE=1 bash -c "main(){ :; }; source '$TATARA'; kickoff_handoff '$BATS_TEST_TMPDIR/proj'" <<< "y"
     [ "$status" -eq 0 ] || { echo "Exit $status, Output: $output"; false; }
-    grep -qxF '1|*|/kickoff' "$CLAUDE_STUB_LOG" \
+    # MSYS_NO_PATHCONV darf NICHT gesetzt sein: die Session erbt es (Review M1).
+    grep -qxF '|/kickoff|/kickoff' "$CLAUDE_STUB_LOG" \
         || { echo "claude-Aufruf fehlt/falsch:"; cat "$CLAUDE_STUB_LOG" 2>/dev/null; false; }
 }
 
@@ -284,4 +289,125 @@ EOF
     [[ "$output" == *"unter Windows nicht unterstuetzt"* ]] || { echo "Hinweis fehlt: $output"; false; }
     cmp -s "$TATARA" "$copy" || { echo "Skript wurde veraendert"; false; }
     [ ! -e "$copy.bak" ] || { echo "Backup angelegt"; false; }
+}
+
+# ==============================================================================
+# bd ausserhalb des PATH (install.ps1 legt es nach %LOCALAPPDATA%\Programs\bd)
+# ==============================================================================
+
+@test "WIN-17: bd nach install.ps1 nur in LOCALAPPDATA/Programs/bd -> PATH fuer den Lauf ergaenzt, Hinweis fuer dauerhaft" {
+    local p; p="$(_win_path "$WIN_UNAME" git curl powershell)"
+    local bin="$BATS_TEST_TMPDIR/winbin" lad="$BATS_TEST_TMPDIR/LocalAppData"
+    mkdir -p "$lad/Programs/bd"
+    # cygpath-Stub: C:\Fake\Local -> $lad
+    printf '#!/usr/bin/env bash\nprintf "%%s\\n" "%s"\n' "$lad" > "$bin/cygpath"
+    chmod +x "$bin/cygpath"
+    export PS_STUB_INSTALL_SRC="$STUBS_DIR/bd"
+    export PS_STUB_INSTALL_DST="$lad/Programs/bd/bd"
+    run env PATH="$p" LOCALAPPDATA='C:\Fake\Local' TATARA_INTERACTIVE=1 \
+        bash -c "main(){ :; }; source '$TATARA'; ensure_bd && command -v bd" <<< "y"
+    [ "$status" -eq 0 ] || { echo "Exit $status, Output: $output"; false; }
+    [[ "$output" == *"$lad/Programs/bd/bd"* ]] || { echo "bd nicht ueber ergaenzten PATH gefunden: $output"; false; }
+    [[ "$output" == *'C:\Fake\Local\Programs\bd'* ]] || { echo "Windows-Pfad fuer dauerhaften Eintrag fehlt: $output"; false; }
+    [[ "$output" == *"bd installiert"* ]] || { echo "Erfolgsmeldung fehlt: $output"; false; }
+}
+
+@test "WIN-18: powershell fehlt -> ensure_bd bricht mit Meldung ab (Exit 1, nicht 127)" {
+    local p; p="$(_win_path "$WIN_UNAME" git curl)"
+    run env PATH="$p" TATARA_INTERACTIVE=1 bash -c "main(){ :; }; source '$TATARA'; ensure_bd" <<< "y"
+    [ "$status" -eq 1 ] || { echo "Exit $status erwartet 1, Output: $output"; false; }
+    [[ "$output" == *"powershell nicht gefunden"* ]] || { echo "Meldung fehlt: $output"; false; }
+}
+
+@test "WIN-19: git fehlt unter Windows -> Rueckfrage winget/scoop; Nein bricht ab, ohne zu installieren" {
+    local p; p="$(_win_path "$WIN_UNAME" winget)"
+    run env PATH="$p" TATARA_INTERACTIVE=1 bash -c "main(){ :; }; source '$TATARA'; check_git(){ return 1; }; ensure_git" <<< "n"
+    [ "$status" -eq 1 ] || { echo "Exit $status erwartet 1, Output: $output"; false; }
+    [[ "$output" == *"via winget bzw. scoop installieren"* ]] || { echo "Rueckfrage fehlt: $output"; false; }
+    [ ! -s "$PKG_STUB_LOG" ] || { echo "winget trotz Nein aufgerufen"; cat "$PKG_STUB_LOG"; false; }
+}
+
+@test "WIN-20: git fehlt unter Windows, Ja -> winget install Git.Git" {
+    local p; p="$(_win_path "$WIN_UNAME" winget)"
+    run env PATH="$p" TATARA_INTERACTIVE=1 bash -c "main(){ :; }; source '$TATARA'; check_git(){ return 1; }; ensure_git" <<< "y"
+    grep -q '^winget install --id Git.Git ' "$PKG_STUB_LOG" || { echo "winget nicht aufgerufen. Output: $output"; false; }
+}
+
+# ==============================================================================
+# Adopt-Modus und Probelauf (Review M3/M4/M5)
+# ==============================================================================
+
+# Echtes git mit Identitaet und core.fileMode=false (wie Git for Windows).
+_git_env() {
+    printf '%s\n' GIT_CONFIG_COUNT=3 \
+        GIT_CONFIG_KEY_0=core.fileMode GIT_CONFIG_VALUE_0=false \
+        GIT_CONFIG_KEY_1=user.name     "GIT_CONFIG_VALUE_1=Test User" \
+        GIT_CONFIG_KEY_2=user.email    GIT_CONFIG_VALUE_2=test@example.com
+}
+
+_run_tatara_realgit() {
+    local p; p="$(_win_path "$WIN_UNAME" realgit bd)"
+    local envs=(); local l
+    while IFS= read -r l; do envs+=("$l"); done < <(_git_env)
+    run env PATH="$p" TATARA_INTERACTIVE=0 "${envs[@]}" bash "$TATARA" "$@" </dev/null
+}
+
+@test "ADOPT-1: bestehendes Repo mit CRLF-Skript -> keine .gitattributes, Arbeitsbaum danach sauber" {
+    _setup_full_globals
+    local proj="$PROJECTS_ROOT/alt"
+    mkdir -p "$proj"
+    git -C "$proj" init -q
+    printf 'echo hi\r\n' > "$proj/run.sh"
+    git -C "$proj" add run.sh
+    git -C "$proj" -c user.name=T -c user.email=t@e.x commit -q -m init
+    _run_tatara_realgit alt
+    [ "$status" -eq 0 ] || { echo "Exit $status, Output: $output"; false; }
+    [ ! -e "$proj/.gitattributes" ] || { echo ".gitattributes im Adopt-Modus angelegt"; false; }
+    local st; st="$(git -C "$proj" status --short)"
+    [ -z "$st" ] || { echo "Arbeitsbaum nicht sauber: $st"; false; }
+}
+
+@test "ADOPT-2: vorhandener, versionierter Hook (100644) bleibt 100644" {
+    _setup_full_globals
+    local proj="$PROJECTS_ROOT/alt"
+    mkdir -p "$proj/.claude/hooks"
+    git -C "$proj" init -q
+    git -C "$proj" config core.fileMode false
+    printf '#!/bin/bash\nexit 0\n' > "$proj/.claude/hooks/post-commit-verify.sh"
+    git -C "$proj" add .claude/hooks/post-commit-verify.sh
+    git -C "$proj" -c user.name=T -c user.email=t@e.x commit -q -m init
+    _run_tatara_realgit alt
+    [ "$status" -eq 0 ] || { echo "Exit $status, Output: $output"; false; }
+    local mode
+    mode="$(git -C "$proj" ls-tree HEAD .claude/hooks/post-commit-verify.sh | cut -d' ' -f1)"
+    [ "$mode" = "100644" ] || { echo "Modus des Nutzer-Hooks veraendert: $mode"; false; }
+}
+
+@test "ADOPT-3: bestehendes Repo ohne Hook -> neuer Hook als 100755 committet (core.fileMode=false)" {
+    _setup_full_globals
+    local proj="$PROJECTS_ROOT/alt"
+    mkdir -p "$proj"
+    git -C "$proj" init -q
+    printf 'x\n' > "$proj/f.txt"
+    git -C "$proj" add f.txt
+    git -C "$proj" -c user.name=T -c user.email=t@e.x commit -q -m init
+    _run_tatara_realgit alt
+    [ "$status" -eq 0 ] || { echo "Exit $status, Output: $output"; false; }
+    local mode
+    mode="$(git -C "$proj" ls-tree HEAD .claude/hooks/post-commit-verify.sh | cut -d' ' -f1)"
+    [ "$mode" = "100755" ] || { echo "Hook-Modus '$mode' erwartet 100755"; false; }
+}
+
+@test "DRYRUN-1: Probelauf fuer neues Projekt nennt genau die Dateien, die der echte Lauf anlegt" {
+    _setup_full_globals
+    _run_tatara_realgit --dry-run neu
+    [ "$status" -eq 0 ] || { echo "Exit $status, Output: $output"; false; }
+    [ ! -e "$PROJECTS_ROOT/neu" ] || { echo "Probelauf hat geschrieben"; false; }
+    local announced
+    announced="$(printf '%s\n' "$output" | sed -n 's/.*wuerde anlegen: //p' | sort)"
+    _run_tatara_realgit neu
+    [ "$status" -eq 0 ] || { echo "Exit $status, Output: $output"; false; }
+    local created
+    created="$(git -C "$PROJECTS_ROOT/neu" ls-tree -r --name-only HEAD | sort)"
+    [ "$announced" = "$created" ] || { echo "Probelauf:"; echo "$announced"; echo "Angelegt:"; echo "$created"; false; }
 }
