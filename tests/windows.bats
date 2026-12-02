@@ -7,7 +7,8 @@
 # Auf einem echten Windows-Runner (Git Bash) laufen dieselben Tests; dort
 # meldet bereits das echte uname MINGW64_NT-..., der Stub aendert nichts.
 
-TATARA="$(cd "$BATS_TEST_DIRNAME/.." && pwd)/tatara"
+# Windows-Unterstuetzung gibt es nur in der universellen Fassung.
+TATARA="$(cd "$BATS_TEST_DIRNAME/.." && pwd)/tatara-universal"
 STUBS_DIR="$BATS_TEST_DIRNAME/stubs"
 WIN_UNAME="MINGW64_NT-10.0-26100"
 

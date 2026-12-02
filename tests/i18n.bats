@@ -8,7 +8,9 @@
 # Unit-Idiom (aus model_policy.bats):
 #   main(){ :; }; source '$TATARA'; set +euo pipefail; <fn>
 
-TATARA="$(cd "$BATS_TEST_DIRNAME/.." && pwd)/tatara"
+# Welches Skript geprueft wird: Default tatara, fuer die universelle Fassung
+# TATARA_UNDER_TEST=<pfad>/tatara-universal setzen.
+TATARA="${TATARA_UNDER_TEST:-$(cd "$BATS_TEST_DIRNAME/.." && pwd)/tatara}"
 STUBS_DIR="$BATS_TEST_DIRNAME/stubs"
 
 setup() {

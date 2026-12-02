@@ -6,7 +6,9 @@
 # die allgemeine Form: leichter Ablauf als Default, voller Prozess nur per
 # datiertem Eintrag in der Projekt-CLAUDE.md, den der Kickoff vorschlaegt.
 
-TATARA="$(cd "$BATS_TEST_DIRNAME/.." && pwd)/tatara"
+# Welches Skript geprueft wird: Default tatara, fuer die universelle Fassung
+# TATARA_UNDER_TEST=<pfad>/tatara-universal setzen.
+TATARA="${TATARA_UNDER_TEST:-$(cd "$BATS_TEST_DIRNAME/.." && pwd)/tatara}"
 
 _run_fn() {
     # Idiom aus model_policy.bats: main als No-op, dann sourcen.

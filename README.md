@@ -33,8 +33,7 @@ with:
     skills/kickoff/SKILL.md      kickoff routine, launched via claude /kickoff
   CLAUDE.md                      project guidance with build/stack placeholders
   README.md                      minimal, name + description
-  .gitignore                     macOS / Windows / IDE / secrets defaults
-  .gitattributes                 shell scripts with LF (hooks on Windows)
+  .gitignore                     macOS / IDE / secrets defaults
 ```
 
 It is **Claude Code-centric**: it writes `CLAUDE.md` plus the `.claude/`
@@ -107,18 +106,11 @@ Force it with `TATARA_LANG=de` or `TATARA_LANG=en`.
 
 ### Requirements
 
-Runs on **macOS**, **Linux** (bash 3.2+) and **Windows** — there in **Git Bash**
-(comes with Git for Windows) or in **WSL**. Missing `git` and `bd` are installed
-on demand (with a y/N prompt) via Homebrew (macOS), `apt` / `dnf` / `pacman` /
-`zypper` (Linux) or `winget` / `scoop` (Windows); on Linux without Homebrew, `bd`
-uses the official Beads install script, on Windows the official PowerShell
-script. The only prerequisite you install yourself is a package manager (macOS:
-Homebrew) — on Windows, Git for Windows. `--snapshot-globals` is not supported
-on Windows.
-
-Windows support is tested in CI under Git Bash with stubbed installers; the real
-installers (`install.ps1`) and `bd init` on Windows have not been run by the
-test suite.
+Runs on **macOS** and **Linux** (bash 3.2+). Windows is supported via **WSL**
+(no native port). Missing `git` and `bd` are installed on demand (with a y/N
+prompt) via Homebrew (macOS) or `apt` / `dnf` / `pacman` / `zypper` (Linux); on
+Linux without Homebrew, `bd` uses the official Beads install script. The only
+prerequisite you install yourself is a package manager (macOS: Homebrew).
 
 `jq` is required for two things: `--snapshot-globals` reads the hook registration
 out of `~/.claude/settings.json`, and `--bootstrap-globals` merges it back in. The
@@ -133,6 +125,25 @@ Claude Code is the intended environment: if `claude` is missing, tatara offers
 to install it; logging in stays manual (`claude auth login`, browser OAuth).
 `tatara --check` reports the status of `claude` plus the optional CLIs `gemini`
 and `codex` — it never installs `gemini`/`codex`.
+
+### Windows preview: `tatara-universal`
+
+`tatara-universal` sits next to `tatara` in this repo. It does everything
+`tatara` does and also runs on **Windows in Git Bash** (comes with Git for
+Windows): missing `git` comes via `winget` / `scoop`, `claude` and `bd` via their
+official PowerShell installers (`install.ps1`). New projects additionally get a
+`.gitattributes` (`*.sh text eol=lf`), so the commit hook survives a Windows
+checkout. `--snapshot-globals` is refused on Windows.
+
+```bash
+./tatara-universal my-project "Short description"
+```
+
+Status: tested in CI on Linux, macOS and Windows (Git Bash) with stubbed
+installers; a run on a real Windows machine (`docs/windows-checkliste.md`) is
+still pending. Once it has proven itself, it replaces `tatara`. Until then both
+scripts are maintained; template changes via `--snapshot-globals` have to be
+run for both.
 
 ### Author & License
 
@@ -157,8 +168,7 @@ legt direkt an. tatara erstellt `~/Development/<name>/` und richtet es ein mit:
     skills/kickoff/SKILL.md      Kickoff-Routine, Start via claude /kickoff
   CLAUDE.md                      Projekt-Leitfaden mit Build-/Stack-Platzhaltern
   README.md                      minimal, Name + Beschreibung
-  .gitignore                     macOS- / Windows- / IDE- / Secrets-Standard
-  .gitattributes                 Shell-Skripte mit LF (Hooks unter Windows)
+  .gitignore                     macOS- / IDE- / Secrets-Standard
 ```
 
 Das Skript ist **auf Claude Code zugeschnitten**: Es schreibt `CLAUDE.md` und die
@@ -232,18 +242,12 @@ funktioniert offline. Erzwingen mit `TATARA_LANG=de` oder `TATARA_LANG=en`.
 
 ### Voraussetzungen
 
-Läuft auf **macOS**, **Linux** (bash 3.2+) und **Windows** — dort in **Git Bash**
-(kommt mit Git for Windows) oder in **WSL**. Fehlende Tools `git` und `bd` werden
-bei Bedarf (mit y/N-Rückfrage) installiert — via Homebrew (macOS), `apt` / `dnf`
-/ `pacman` / `zypper` (Linux) oder `winget` / `scoop` (Windows); auf Linux ohne
-Homebrew zieht `bd` das offizielle Beads-Install-Skript, unter Windows das
-offizielle PowerShell-Skript. Einzige selbst zu installierende Voraussetzung ist
-ein Paketmanager (macOS: Homebrew) — unter Windows Git for Windows.
-`--snapshot-globals` wird unter Windows nicht unterstützt.
-
-Die Windows-Unterstützung wird in CI unter Git Bash mit gestubbten Installern
-getestet; die echten Installer (`install.ps1`) und `bd init` unter Windows hat die
-Testsuite nicht ausgeführt.
+Läuft auf **macOS** und **Linux** (bash 3.2+). Windows wird über **WSL**
+unterstützt (kein nativer Port). Fehlende Tools `git` und `bd` werden bei Bedarf
+(mit y/N-Rückfrage) installiert — via Homebrew (macOS) oder `apt` / `dnf` /
+`pacman` / `zypper` (Linux); auf Linux ohne Homebrew zieht `bd` das offizielle
+Beads-Install-Skript. Einzige selbst zu installierende Voraussetzung ist ein
+Paketmanager (macOS: Homebrew).
 
 `jq` wird an zwei Stellen gebraucht: `--snapshot-globals` liest die
 Hook-Registrierung aus `~/.claude/settings.json`, `--bootstrap-globals` mischt sie
@@ -260,6 +264,26 @@ Claude Code ist die vorgesehene Umgebung: fehlt `claude`, bietet tatara die
 Installation an; der Login bleibt manuell (`claude auth login`, Browser-OAuth).
 `tatara --check` meldet den Status von `claude` sowie der optionalen CLIs
 `gemini` und `codex` — `gemini`/`codex` werden nie installiert.
+
+### Windows-Vorschau: `tatara-universal`
+
+`tatara-universal` liegt in diesem Repo neben `tatara`. Es kann alles, was
+`tatara` kann, und läuft zusätzlich unter **Windows in Git Bash** (kommt mit Git
+for Windows): Fehlendes `git` kommt über `winget` / `scoop`, `claude` und `bd`
+über ihre offiziellen PowerShell-Installer (`install.ps1`). Neue Projekte
+bekommen zusätzlich eine `.gitattributes` (`*.sh text eol=lf`), damit der
+Commit-Hook einen Windows-Checkout übersteht. `--snapshot-globals` wird unter
+Windows abgelehnt.
+
+```bash
+./tatara-universal mein-projekt "Kurzbeschreibung"
+```
+
+Stand: in CI auf Linux, macOS und Windows (Git Bash) mit gestubbten Installern
+getestet; ein Durchlauf auf echtem Windows (`docs/windows-checkliste.md`) steht
+noch aus. Sobald es sich bewährt hat, löst es `tatara` ab. Bis dahin werden
+beide Skripte gepflegt; Template-Änderungen per `--snapshot-globals` müssen für
+beide laufen.
 
 ### Autor & Lizenz
 

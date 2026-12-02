@@ -13,7 +13,9 @@
 #   'set +euo pipefail' erneut auf, damit Nicht-Null-Exits der Funktionen den Test
 #   nicht abwuergen. Blackbox-Tests laufen als eigener 'bash tatara --flag'-Prozess.
 
-TATARA="$(cd "$BATS_TEST_DIRNAME/.." && pwd)/tatara"
+# Welches Skript geprueft wird: Default tatara, fuer die universelle Fassung
+# TATARA_UNDER_TEST=<pfad>/tatara-universal setzen.
+TATARA="${TATARA_UNDER_TEST:-$(cd "$BATS_TEST_DIRNAME/.." && pwd)/tatara}"
 STUBS_DIR="$BATS_TEST_DIRNAME/stubs"
 
 setup() {

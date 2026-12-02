@@ -9,11 +9,18 @@ permissions:
 
 jobs:
   bats:
-    name: bats (${{ matrix.os }})
+    name: bats (${{ matrix.script }}, ${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # tatara: bisherige Fassung (macOS/Linux). tatara-universal: zusaetzlich
+        # Windows (Git Bash); loest tatara ab, sobald sie sich bewaehrt hat.
+        include:
+          - { os: ubuntu-latest,  script: tatara }
+          - { os: macos-latest,   script: tatara }
+          - { os: ubuntu-latest,  script: tatara-universal }
+          - { os: macos-latest,   script: tatara-universal }
+          - { os: windows-latest, script: tatara-universal }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -39,13 +46,13 @@ jobs:
           bash --version | head -1
           git --version
           command -v jq || echo "jq: nicht vorhanden (WIN-15 wird uebersprungen)"
-          file tatara tests/stubs/* || true
+          file tatara tatara-universal tests/stubs/* || true
 
       - name: Tests
-        run: ../bats-core/bin/bats tests/
+        run: TATARA_UNDER_TEST="$PWD/${{ matrix.script }}" ../bats-core/bin/bats tests/
 
   shellcheck:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: shellcheck tatara tests/stubs/* examples/hooks/*.sh
+      - run: shellcheck tatara tatara-universal tests/stubs/* examples/hooks/*.sh

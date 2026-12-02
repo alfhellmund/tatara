@@ -11,7 +11,9 @@
 # Unit-Tests sourcen tatara mit dem Idiom aus den anderen Test-Dateien:
 #   main(){ :; }; source '$TATARA'; set +euo pipefail; <fn>
 
-TATARA="$(cd "$BATS_TEST_DIRNAME/.." && pwd)/tatara"
+# Welches Skript geprueft wird: Default tatara, fuer die universelle Fassung
+# TATARA_UNDER_TEST=<pfad>/tatara-universal setzen.
+TATARA="${TATARA_UNDER_TEST:-$(cd "$BATS_TEST_DIRNAME/.." && pwd)/tatara}"
 STUBS_DIR="$BATS_TEST_DIRNAME/stubs"
 
 setup() {
