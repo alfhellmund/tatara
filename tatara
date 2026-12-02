@@ -1608,7 +1608,7 @@ tpl_claude_settings_json() {
         "hooks": [
           {
             "type": "command",
-            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/post-commit-verify.sh"
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/post-commit-verify.sh"
           }
         ]
       }

@@ -15,19 +15,21 @@ copy the ones you want to `~/.claude/hooks/` (global) or `.claude/hooks/`
 | `stop-notification.sh` | `Stop` | Desktop notification when Claude finishes a turn: `osascript` on macOS, `notify-send` on Linux. |
 | `done-proof.sh` | `Stop` | Refuses to let Claude stop while the working tree is dirty (unstaged, staged or untracked files) or the test suite fails; prints the open items to stderr (exit 2). Cheap exit: if nothing changed since the last green run it returns immediately. The test step is a Python example (`pytest`); adapt it for other stacks. |
 
-Registration (`~/.claude/settings.json` or `.claude/settings.json`):
+Registration (`~/.claude/settings.json` or `.claude/settings.json`). Keep the
+double quotes around `$HOME`: the command runs in a shell, and a home directory
+with a space (common on Windows) would otherwise split the path.
 
 ```json
 {
   "hooks": {
     "PreToolUse": [
       { "matcher": "Bash",
-        "hooks": [ { "type": "command", "command": "$HOME/.claude/hooks/pre-bash-guard.sh" } ] }
+        "hooks": [ { "type": "command", "command": "\"$HOME\"/.claude/hooks/pre-bash-guard.sh" } ] }
     ],
     "Stop": [
       { "hooks": [
-          { "type": "command", "command": "$HOME/.claude/hooks/stop-notification.sh" },
-          { "type": "command", "command": "$HOME/.claude/hooks/done-proof.sh" }
+          { "type": "command", "command": "\"$HOME\"/.claude/hooks/stop-notification.sh" },
+          { "type": "command", "command": "\"$HOME\"/.claude/hooks/done-proof.sh" }
       ] }
     ]
   }
