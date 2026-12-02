@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# scoop-Stub fuer tatara-Tests: installiert nichts, protokolliert nur die Argumente
+# nach PKG_STUB_LOG (eine Zeile "scoop <Argumente>" pro Aufruf).
+if [[ -n "${PKG_STUB_LOG:-}" ]]; then
+    printf '%s\n' "scoop $*" >> "$PKG_STUB_LOG"
+fi
+exit 0

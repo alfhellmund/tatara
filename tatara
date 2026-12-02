@@ -24,6 +24,9 @@ OS="$(uname)"
 DRY_RUN=0                        # via --dry-run; Probelauf ohne Schreibzugriff
 BEADS_INSTALL_URL="https://raw.githubusercontent.com/gastownhall/beads/main/scripts/install.sh"
 CLAUDE_INSTALL_URL="https://claude.ai/install.sh"
+# Windows (Git Bash): offizielle PowerShell-Installer — install.sh ist dort nicht vorgesehen.
+BEADS_INSTALL_URL_WIN="https://raw.githubusercontent.com/gastownhall/beads/main/install.ps1"
+CLAUDE_INSTALL_URL_WIN="https://claude.ai/install.ps1"
 
 # === Ausgabe-Helfer ===
 log()  { printf '%s\n' "  -> $1"; }
@@ -93,9 +96,15 @@ msg_fmt() {
     info_claude_login)
       de='Login (Browser-OAuth): claude auth login'
       en='Login (browser OAuth): claude auth login' ;;
+    confirm_claude_install_win)
+      de='claude via offizielles Skript installieren (PowerShell: irm | iex von claude.ai)?'
+      en='Install claude via official script (PowerShell: irm | iex from claude.ai)?' ;;
     info_claude_manual_install)
       de='Manuell installieren: curl -fsSL %s | bash  (oder: brew install --cask claude-code / npm install -g @anthropic-ai/claude-code)'
       en='Install manually: curl -fsSL %s | bash  (or: brew install --cask claude-code / npm install -g @anthropic-ai/claude-code)' ;;
+    info_claude_manual_install_win)
+      de='Manuell installieren (PowerShell): irm %s | iex  (oder: winget install Anthropic.ClaudeCode)'
+      en='Install manually (PowerShell): irm %s | iex  (or: winget install Anthropic.ClaudeCode)' ;;
     ok_claude_installed)
       de='claude installiert'
       en='claude installed' ;;
@@ -105,6 +114,9 @@ msg_fmt() {
     warn_claude_install_failed)
       de='claude-Installation fehlgeschlagen. Alternativen: brew install --cask claude-code  /  npm install -g @anthropic-ai/claude-code'
       en='claude installation failed. Alternatives: brew install --cask claude-code  /  npm install -g @anthropic-ai/claude-code' ;;
+    warn_claude_install_failed_win)
+      de='claude-Installation fehlgeschlagen. Alternative: winget install Anthropic.ClaudeCode'
+      en='claude installation failed. Alternative: winget install Anthropic.ClaudeCode' ;;
     warn_claude_not_installed)
       de='claude (Claude Code) ist nicht installiert.'
       en='claude (Claude Code) is not installed.' ;;
@@ -121,6 +133,9 @@ msg_fmt() {
     confirm_bd_script)
       de='bd via offizielles Beads-Skript installieren (curl | bash von gastownhall/beads)?'
       en='Install bd via official Beads script (curl | bash from gastownhall/beads)?' ;;
+    confirm_bd_script_win)
+      de='bd fehlt — via offizielles Beads-Skript installieren (PowerShell: irm | iex von gastownhall/beads)?'
+      en='bd missing — install via official Beads script (PowerShell: irm | iex from gastownhall/beads)?' ;;
     err_bd_not_found)
       de='bd nach Installation nicht im PATH gefunden — ggf. neue Shell oeffnen und erneut versuchen.'
       en='bd not found in PATH after installation — try opening a new shell and running again.' ;;
@@ -140,6 +155,9 @@ msg_fmt() {
     confirm_git_pkg)
       de='git fehlt — via System-Paketmanager installieren (sudo)?'
       en='git missing — install via system package manager (sudo)?' ;;
+    confirm_git_win)
+      de='git fehlt — via winget bzw. scoop installieren?'
+      en='git missing — install via winget or scoop?' ;;
     err_git_not_found)
       de='git nach Installation weiterhin nicht gefunden'
       en='git still not found after installation' ;;
@@ -326,14 +344,14 @@ msg_fmt() {
       de='Alle globalen ~/.claude/* Dateien vorhanden'
       en='All global ~/.claude/* files present' ;;
     warn_bd_missing_check)
-      de='bd fehlt — wird bei Setup automatisch via brew angeboten'
-      en='bd missing — will be offered automatically via brew during setup' ;;
+      de='bd fehlt — wird bei Setup zur Installation angeboten'
+      en='bd missing — installation will be offered during setup' ;;
     warn_claude_not_logged_in_check)
       de="claude: installiert, aber nicht eingeloggt — 'claude auth login' ausfuehren"
       en="claude: installed but not logged in — run 'claude auth login'" ;;
     warn_git_missing_check)
-      de='git fehlt — wird bei Setup automatisch via brew angeboten'
-      en='git missing — will be offered automatically via brew during setup' ;;
+      de='git fehlt — wird bei Setup zur Installation angeboten'
+      en='git missing — installation will be offered during setup' ;;
     warn_globals_missing)
       de='Fehlende Globals:'
       en='Missing globals:' ;;
@@ -344,10 +362,20 @@ msg_fmt() {
     err_pkg_no_manager)
       de='%s fehlt und kein unterstuetzter Paketmanager (apt/dnf/pacman/zypper/brew) gefunden.'
       en='%s missing and no supported package manager (apt/dnf/pacman/zypper/brew) found.' ;;
+    err_pkg_no_manager_win)
+      de='%s fehlt und weder winget noch scoop gefunden. Installiere manuell oder richte winget ein (App-Installer aus dem Microsoft Store).'
+      en='%s missing and neither winget nor scoop found. Install it manually or set up winget (App Installer from the Microsoft Store).' ;;
     # --- require_supported_os ---
     err_os_unsupported)
-      de='tatara unterstuetzt derzeit macOS und Linux. Windows: bitte via WSL ausfuehren.'
-      en='tatara currently supports macOS and Linux. Windows: please run via WSL.' ;;
+      de='tatara unterstuetzt macOS, Linux und Windows (Git Bash oder WSL). Diese Umgebung (%s) wird nicht unterstuetzt.'
+      en='tatara supports macOS, Linux and Windows (Git Bash or WSL). This environment (%s) is not supported.' ;;
+    # --- mode_snapshot_globals ---
+    err_snapshot_windows)
+      de='tatara --snapshot-globals wird unter Windows nicht unterstuetzt — bitte auf macOS oder Linux ausfuehren.'
+      en='tatara --snapshot-globals is not supported on Windows — please run it on macOS or Linux.' ;;
+    err_snapshot_needs_jq)
+      de='jq wird zum Auslesen der Hook-Registrierung gebraucht (brew/apt install jq).'
+      en='jq is needed to read the hook registration (brew/apt install jq).' ;;
     ok_git_installed_plain)
       de='git installiert'
       en='git installed' ;;
@@ -451,16 +479,19 @@ PROJEKT-LAYOUT
       settings.json                    PostToolUse-Hook -> post-commit-verify.sh
       hooks/post-commit-verify.sh      Zeigt git show HEAD --stat nach jedem Commit
       skills/kickoff/SKILL.md          Kickoff-Skill fuer claude /kickoff
-    .gitignore                         macOS/IDE/Secrets-Standard
+    .gitignore                         macOS/Windows/IDE/Secrets-Standard
+    .gitattributes                     Shell-Skripte mit LF (Hooks unter Windows)
     CLAUDE.md                          Projekt-CLAUDE.md mit Build-/Stack-Platzhaltern
     README.md                          Minimal mit Name + Beschreibung
 
 GLOBALE VORAUSSETZUNGEN (geprueft vor jedem Setup)
-  Plattform                            macOS oder Linux (Windows: via WSL)
+  Plattform                            macOS, Linux oder Windows (Git Bash oder WSL)
   Paketmanager                         macOS: Homebrew (https://brew.sh)
                                        Linux: apt / dnf / pacman / zypper (oder brew)
+                                       Windows: winget oder scoop
   git, bd                              fehlen sie, bietet tatara die Installation an
-                                       (bd auf Linux via brew oder offizielles Skript)
+                                       (bd auf Linux via brew oder offizielles Skript,
+                                       unter Windows via offizielles PowerShell-Skript)
   git-Identitaet                       user.name + user.email muessen gesetzt sein
                                        (git config --global ...), sonst Abbruch
   claude (Claude Code)                 empfohlen; Login: claude auth login
@@ -484,9 +515,10 @@ UMGEBUNGSVARIABLEN
                                    Default: ~/Development
 
 Auf einem neuen Rechner zuerst:
-  macOS:  Homebrew installieren (https://brew.sh)
-  Linux:  ein Paketmanager (apt/dnf/pacman/zypper) vorhanden
-  dann:   tatara --bootstrap-globals
+  macOS:    Homebrew installieren (https://brew.sh)
+  Linux:    ein Paketmanager (apt/dnf/pacman/zypper) vorhanden
+  Windows:  Git for Windows installieren, tatara in Git Bash ausfuehren
+  dann:     tatara --bootstrap-globals
 HELP
 }
 
@@ -517,16 +549,19 @@ PROJECT LAYOUT
       settings.json                    PostToolUse hook -> post-commit-verify.sh
       hooks/post-commit-verify.sh      Prints git show HEAD --stat after each commit
       skills/kickoff/SKILL.md          Kickoff skill for claude /kickoff
-    .gitignore                         macOS/IDE/secrets defaults
+    .gitignore                         macOS/Windows/IDE/secrets defaults
+    .gitattributes                     shell scripts with LF (hooks on Windows)
     CLAUDE.md                          Project CLAUDE.md with build/stack placeholders
     README.md                          Minimal, name + description
 
 GLOBAL PREREQUISITES (checked before every setup)
-  Platform                             macOS or Linux (Windows: via WSL)
+  Platform                             macOS, Linux or Windows (Git Bash or WSL)
   Package manager                      macOS: Homebrew (https://brew.sh)
                                        Linux: apt / dnf / pacman / zypper (or brew)
+                                       Windows: winget or scoop
   git, bd                              if missing, tatara offers to install them
-                                       (bd on Linux via brew or official script)
+                                       (bd on Linux via brew or official script,
+                                       on Windows via official PowerShell script)
   git identity                         user.name + user.email must be set
                                        (git config --global ...), or it aborts
   claude (Claude Code)                 recommended; login: claude auth login
@@ -550,9 +585,10 @@ ENVIRONMENT VARIABLES
                                    Default: ~/Development
 
 On a fresh machine first:
-  macOS:  install Homebrew (https://brew.sh)
-  Linux:  a package manager (apt/dnf/pacman/zypper) available
-  then:   tatara --bootstrap-globals
+  macOS:    install Homebrew (https://brew.sh)
+  Linux:    a package manager (apt/dnf/pacman/zypper) available
+  Windows:  install Git for Windows, run tatara in Git Bash
+  then:     tatara --bootstrap-globals
 HELP
 }
 
@@ -575,12 +611,28 @@ claude_logged_in() {
   printf '%s' "$auth_out" | grep -Eq '"loggedIn"[[:space:]]*:[[:space:]]*true'
 }
 
+# Windows mit Git Bash bzw. MSYS2 (uname: MINGW64_NT-..., MSYS_NT-...).
+# WSL meldet "Linux" und laeuft im Linux-Zweig.
+is_windows() {
+  case "$OS" in
+    MINGW*|MSYS*) return 0 ;;
+    *)            return 1 ;;
+  esac
+}
+
 # Bricht ab, wenn die Plattform nicht unterstuetzt wird.
 require_supported_os() {
   case "$OS" in
-    Darwin|Linux) : ;;
-    *) err "$(msg err_os_unsupported)" ;;
+    Darwin|Linux|MINGW*|MSYS*) : ;;
+    *) err "$(msg err_os_unsupported "$OS")" ;;
   esac
+}
+
+# Fuehrt einen offiziellen PowerShell-Installer aus (nur Windows).
+# MSYS-Pfadumsetzung aus: das Kommando ist kein Pfad und soll unveraendert ankommen.
+run_ps_installer() {
+  MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' \
+    powershell -NoProfile -Command "irm '$1' | iex"
 }
 
 # Einzige TTY-Naht: prueft ob tatara interaktiv laeuft.
@@ -605,9 +657,10 @@ confirm() {
 }
 
 # Installiert ein Paket plattformabhaengig.
-# $1 Anzeigename, $2 brew-Formula, $3 apt-Pkg, $4 dnf/zypper-Pkg, $5 pacman-Pkg
+# $1 Anzeigename, $2 brew-Formula, $3 apt-Pkg, $4 dnf/zypper-Pkg, $5 pacman-Pkg,
+# $6 winget-ID, $7 scoop-Pkg
 pkg_install() {
-  local name="$1" brewf="$2" aptp="$3" dnfp="$4" pacp="$5"
+  local name="$1" brewf="$2" aptp="$3" dnfp="$4" pacp="$5" wingetid="$6" scoopp="$7"
   case "$OS" in
     Darwin)
       command -v brew >/dev/null 2>&1 \
@@ -631,20 +684,35 @@ pkg_install() {
         err "$(msg err_pkg_no_manager "$name")"
       fi
       ;;
+    MINGW*|MSYS*)
+      # Kein sudo unter Windows; winget bzw. scoop installieren ohne Admin-Shell.
+      if   command -v winget >/dev/null 2>&1; then
+        log "winget install --id $wingetid -e --source winget"
+        winget install --id "$wingetid" -e --source winget \
+          --accept-package-agreements --accept-source-agreements
+      elif command -v scoop >/dev/null 2>&1; then
+        log "scoop install $scoopp"; scoop install "$scoopp"
+      else
+        err "$(msg err_pkg_no_manager_win "$name")"
+      fi
+      ;;
   esac
 }
 
-# git: ueberall via System-Paketmanager (bzw. brew).
+# git: ueberall via System-Paketmanager (bzw. brew, unter Windows winget/scoop).
 ensure_git() {
   check_git && return 0
   if [[ "$OS" == Darwin ]]; then
     confirm "$(msg confirm_git_brew)" \
       || err "$(msg err_git_required_alt)"
+  elif is_windows; then
+    confirm "$(msg confirm_git_win)" \
+      || err "$(msg err_git_required)"
   else
     confirm "$(msg confirm_git_pkg)" \
       || err "$(msg err_git_required)"
   fi
-  pkg_install git git git git git
+  pkg_install git git git git git Git.Git git
   hash -r 2>/dev/null || true
   check_git || err "$(msg err_git_not_found)"
   ok "$(msg ok_git_installed_plain)"
@@ -652,9 +720,15 @@ ensure_git() {
 
 # bd: macOS via brew; Linux via brew (falls vorhanden), sonst offizielles
 # Beads-Install-Skript (curl | bash). bd ist nicht in apt/dnf/pacman.
+# Windows: offizielles PowerShell-Skript der Beads-Doku (install.ps1).
 ensure_bd() {
   check_bd && return 0
-  if [[ "$OS" == Darwin ]] || command -v brew >/dev/null 2>&1; then
+  if is_windows; then
+    confirm "$(msg confirm_bd_script_win)" \
+      || err "$(msg err_bd_required_manual)"
+    log "powershell -NoProfile -Command \"irm '$BEADS_INSTALL_URL_WIN' | iex\""
+    run_ps_installer "$BEADS_INSTALL_URL_WIN"
+  elif [[ "$OS" == Darwin ]] || command -v brew >/dev/null 2>&1; then
     command -v brew >/dev/null 2>&1 \
       || err "$(msg err_pkg_no_brew "bd")"
     confirm "$(msg confirm_bd_brew)" \
@@ -674,15 +748,41 @@ ensure_bd() {
   ok "$(msg ok_bd_installed_plain)"
 }
 
+# Offizielle Installations-URL fuer claude auf dieser Plattform.
+claude_install_url() {
+  if is_windows; then printf '%s' "$CLAUDE_INSTALL_URL_WIN"
+  else                printf '%s' "$CLAUDE_INSTALL_URL"
+  fi
+}
+
+# Fuehrt den offiziellen claude-Installer aus: unter Windows PowerShell
+# (install.ps1), sonst curl | bash (install.sh). Rueckgabe = Erfolg des Installers.
+install_claude() {
+  local url
+  url="$(claude_install_url)"
+  if is_windows; then
+    log "powershell -NoProfile -Command \"irm '$url' | iex\""
+    run_ps_installer "$url"
+  else
+    log "curl -fsSL $url | bash"
+    curl -fsSL "$url" | bash
+  fi
+}
+
 # claude (Claude Code): Soft-Check — returnt IMMER 0, blockiert/exit-et NIE.
 ensure_claude() {
   [[ -n "${CLAUDECODE:-}" ]] && return 0      # laeuft in Claude-Session -> No-op
   if ! check_claude; then
     warn "$(msg warn_claude_not_installed)"
-    if confirm "$(msg confirm_claude_install)"; then
-      log "curl -fsSL $CLAUDE_INSTALL_URL | bash"
-      if ! curl -fsSL "$CLAUDE_INSTALL_URL" | bash; then
-        warn "$(msg warn_claude_install_failed)"
+    local k_confirm=confirm_claude_install k_failed=warn_claude_install_failed
+    local k_manual=info_claude_manual_install
+    if is_windows; then
+      k_confirm=confirm_claude_install_win k_failed=warn_claude_install_failed_win
+      k_manual=info_claude_manual_install_win
+    fi
+    if confirm "$(msg "$k_confirm")"; then
+      if ! install_claude; then
+        warn "$(msg "$k_failed")"
         return 0
       fi
       hash -r 2>/dev/null || true
@@ -694,7 +794,7 @@ ensure_claude() {
         return 0
       fi
     else
-      info "$(msg info_claude_manual_install "$CLAUDE_INSTALL_URL")"
+      info "$(msg "$k_manual" "$(claude_install_url)")"
       return 0
     fi
   fi
@@ -760,7 +860,7 @@ mode_check() {
   if [[ -n "${CLAUDECODE:-}" ]]; then
     info "$(msg info_claude_session)"
   elif ! check_claude; then
-    info "$(msg info_claude_not_found_check "$CLAUDE_INSTALL_URL")"
+    info "$(msg info_claude_not_found_check "$(claude_install_url)")"
   elif claude_logged_in; then
     ok "$(msg ok_claude_logged_in_check)"
   else
@@ -814,6 +914,15 @@ exists_ci() {
     [[ "$lower" == "$base" ]] && return 0
   done
   return 1
+}
+
+# Traegt den Projekt-Hook als ausfuehrbar (100755) in den Index ein, wenn tatara
+# ihn eben angelegt hat. chmod allein reicht nicht: Git for Windows arbeitet mit
+# core.fileMode=false und committet die Datei sonst als 100644 — nach einem Klon
+# auf macOS/Linux liefe der Hook dann nicht. $1 = 1, wenn der Hook neu ist.
+stage_hook_executable() {
+  [[ "$1" == "1" ]] || return 0
+  git update-index --chmod=+x -- .claude/hooks/post-commit-verify.sh
 }
 
 # Legt eine Geruestdatei an, wenn sie fehlt; eine vorhandene bleibt unangetastet.
@@ -1032,6 +1141,10 @@ assert_export_clean() {
 
 # === Mode: snapshot-globals (Skript regeneriert eigene Embedded Templates) ===
 mode_snapshot_globals() {
+  # Exportiert die Globals dieses Rechners ins Skript. Unter Windows verfaelscht
+  # die MSYS-Pfadumsetzung u.a. die $HOME-Ersetzung im jq-Aufruf — lieber klar
+  # ablehnen als still ein falsches Skript schreiben.
+  is_windows && err "$(msg err_snapshot_windows)"
   printf '%s\n' "$(msg header_snapshot_globals)"
 
   # Pre-Flight: Quellen pruefen
@@ -1062,7 +1175,7 @@ mode_snapshot_globals() {
     || { warn "$(msg warn_snapshot_missing_file "$HOME/.claude/settings.json")"; missing_count=1; }
   (( missing_count )) && err "$(msg err_snapshot_aborted_missing)"
   command -v jq >/dev/null 2>&1 \
-    || err "jq wird zum Auslesen der Hook-Registrierung gebraucht (brew/apt install jq)."
+    || err "$(msg err_snapshot_needs_jq)"
 
   local _src_files=()
   _src_files+=("$CLAUDE_GLOBAL_DIR/CLAUDE.md")
@@ -1269,7 +1382,10 @@ kickoff_handoff() {
     cd "$target" || { warn "$(msg warn_cd_failed "$target")"; kickoff_instructions "$target"; return 0; }
     shopt -s execfail 2>/dev/null || true  # exec-Fail beendet die Shell NICHT
     set +e                                 # ... und loest unter set -e keinen Abbruch aus,
-    exec claude "/kickoff"                  #     damit der Fallback erreichbar bleibt
+    # MSYS (Git Bash) schriebe "/kickoff" beim Start des nativen claude.exe zu
+    # einem Windows-Pfad um (C:/Program Files/Git/kickoff); ausserhalb von MSYS wirkungslos.
+    MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' \
+      exec claude "/kickoff"                #     damit der Fallback erreichbar bleibt
     warn "$(msg warn_claude_start_failed)"
     kickoff_instructions "$target"; return 0
   fi
@@ -1363,11 +1479,14 @@ mode_tatara() {
   scaffold_file README.md   tpl_readme_md         "$name" "$desc" || true
   scaffold_file CLAUDE.md   tpl_project_claude_md "$name" "$desc" || true
   scaffold_file .gitignore  tpl_gitignore                        || true
+  scaffold_file .gitattributes tpl_gitattributes                   || true
 
   log "$(msg log_write_claude_files)"
   scaffold_file .claude/settings.json tpl_claude_settings_json || true
+  local hook_created=0
   if scaffold_file .claude/hooks/post-commit-verify.sh tpl_post_commit_verify_sh; then
     chmod +x .claude/hooks/post-commit-verify.sh
+    hook_created=1
   fi
   log "$(msg log_write_skill)"
   scaffold_file .claude/skills/kickoff/SKILL.md tpl_kickoff_skill || true
@@ -1410,11 +1529,13 @@ mode_tatara() {
     # Nur die selbst angelegten Pfade — nie 'git add -A', sonst landet
     # unversionierte Arbeit des Nutzers im Geruest-Commit.
     git add -- "${CREATED[@]}"
+    stage_hook_executable "$hook_created"
     git commit -q -m "chore: tatara scaffolding ergaenzen"
     [[ $git_created -eq 1 ]] && info "$(msg info_adopt_untracked)"
   else
     log "$(msg log_initial_commit)"
     git add -A
+    stage_hook_executable "$hook_created"
     git commit -q -m "init: initial project scaffolding"
   fi
 
@@ -1575,6 +1696,10 @@ Icon
 .Spotlight-V100
 .Trashes
 
+# Windows
+Thumbs.db
+desktop.ini
+
 # IDEs / editors
 .idea/
 .vscode/
@@ -1595,6 +1720,14 @@ Icon
 
 # Beads stealth protection lives in .git/info/exclude — nothing needed here
 GITIGNORE_END
+}
+
+tpl_gitattributes() {
+  cat <<'GITATTRIBUTES_END'
+# Shell scripts always LF — with CRLF (Git for Windows, core.autocrlf=true)
+# Bash fails on the hooks with "$'\r': command not found".
+*.sh text eol=lf
+GITATTRIBUTES_END
 }
 
 tpl_claude_settings_json() {
@@ -1632,7 +1765,8 @@ set -e
 input=$(cat)
 
 # Only act on Bash commands that contain `git commit`.
-command=$(echo "$input" | jq -r '.tool_input.command // empty')
+# tr -d '\r': a native jq.exe under Git Bash (Windows) may emit CRLF.
+command=$(echo "$input" | jq -r '.tool_input.command // empty' | tr -d '\r')
 if [[ -z "$command" ]]; then
     exit 0
 fi
@@ -1646,7 +1780,7 @@ if echo "$command" | grep -qE 'git commit.*(--dry-run|--help|-h[[:space:]]|-h$)'
 fi
 
 # Use the tool's reported cwd so the hook works across projects.
-cwd=$(echo "$input" | jq -r '.cwd // empty')
+cwd=$(echo "$input" | jq -r '.cwd // empty' | tr -d '\r')
 if [[ -n "$cwd" && -d "$cwd" ]]; then
     cd "$cwd"
 fi

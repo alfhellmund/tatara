@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# powershell-Stub fuer tatara-Tests (Windows-Zweig unter Git Bash).
+# Fuehrt NIE etwas aus; protokolliert nur Aufruf und MSYS-Umgebung.
+#
+# Env-Variablen:
+#   PS_STUB_LOG          Pfad zum Log; pro Aufruf eine Zeile
+#                        "<MSYS_NO_PATHCONV>|<MSYS2_ARG_CONV_EXCL>|<Argumente>".
+#   PS_STUB_MODE=ok      (Default) Erfolg; kopiert PS_STUB_INSTALL_SRC nach
+#                        PS_STUB_INSTALL_DST, falls beide gesetzt (simulierte Installation).
+#   PS_STUB_MODE=fail    Simuliert fehlgeschlagenen Installer: Exit 1.
+if [[ -n "${PS_STUB_LOG:-}" ]]; then
+    printf '%s|%s|%s\n' "${MSYS_NO_PATHCONV:-}" "${MSYS2_ARG_CONV_EXCL:-}" "$*" >> "$PS_STUB_LOG"
+fi
+case "${PS_STUB_MODE:-ok}" in
+    ok)
+        if [[ -n "${PS_STUB_INSTALL_SRC:-}" && -n "${PS_STUB_INSTALL_DST:-}" ]]; then
+            cp "$PS_STUB_INSTALL_SRC" "$PS_STUB_INSTALL_DST"
+            chmod +x "$PS_STUB_INSTALL_DST"
+        fi
+        exit 0 ;;
+    fail) exit 1 ;;
+    *) printf '%s\n' "powershell-stub: unbekannter PS_STUB_MODE='${PS_STUB_MODE}'" >&2; exit 1 ;;
+esac
