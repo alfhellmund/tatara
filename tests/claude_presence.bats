@@ -11,6 +11,7 @@
 #
 # Unit-Tests sourcen tatara mit dem Idiom aus model_policy.bats:
 #   main(){ :; }; source '$TATARA'; set +euo pipefail; <fn>
+load helpers/path
 
 # Welches Skript geprueft wird: Default tatara, fuer die universelle Fassung
 # TATARA_UNDER_TEST=<pfad>/tatara-universal setzen.
@@ -87,12 +88,8 @@ _path_no_claude() {
     printf '%s\n' '#!/usr/bin/env bash' 'printf "Darwin\n"' > "$nodir/uname"
     chmod +x "$nodir/uname"
     # System-PATH beibehalten, aber Verzeichnisse mit claude herausfiltern
-    local clean="" dir
-    local IFS=':'
-    for dir in $PATH; do
-        [ -n "$dir" ] && [ -x "$dir/claude" ] && continue
-        clean="${clean:+$clean:}$dir"
-    done
+    local clean
+    clean="$(_path_without "$BATS_TEST_TMPDIR/sys_claude_$$" claude)"
     # instbin am Ende: nach "Installation" ist claude dort erreichbar
     export CURL_STUB_INSTALL_DST="${instbin}/claude"
     printf '%s' "${nodir}:${instbin}:${clean}"
@@ -112,12 +109,8 @@ _setup_no_claude_env() {
     cp "$STUBS_DIR/curl" "$nodir/curl"
     printf '%s\n' '#!/usr/bin/env bash' 'printf "Darwin\n"' > "$nodir/uname"
     chmod +x "$nodir/uname"
-    local clean="" dir
-    local IFS=':'
-    for dir in $PATH; do
-        [ -n "$dir" ] && [ -x "$dir/claude" ] && continue
-        clean="${clean:+$clean:}$dir"
-    done
+    local clean
+    clean="$(_path_without "$BATS_TEST_TMPDIR/sys_claude_$$" claude)"
     # instbin ist im PATH: nach Install landet das claude-Binary dort -> check_claude TRUE
     _NC_PATH="${nodir}:${instbin}:${clean}"
     _NC_INSTBIN_DST="${instbin}/claude"
@@ -133,12 +126,8 @@ _path_no_bd() {
     cp "$STUBS_DIR/curl"   "$nodir/curl"
     printf '%s\n' '#!/usr/bin/env bash' 'printf "Darwin\n"' > "$nodir/uname"
     chmod +x "$nodir/uname"
-    local clean="" dir
-    local IFS=':'
-    for dir in $PATH; do
-        [ -n "$dir" ] && [ -x "$dir/bd" ] && continue
-        clean="${clean:+$clean:}$dir"
-    done
+    local clean
+    clean="$(_path_without "$BATS_TEST_TMPDIR/sys_bd_$$" bd)"
     printf '%s' "${nodir}:${clean}"
 }
 

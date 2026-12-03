@@ -8,6 +8,7 @@
 # Locale-Kontrolle: setup() setzt KEIN TATARA_LANG — jeder Test steuert selbst.
 # PATH-Isolation: Stubs-DIR wird in STUB_PATH eingebunden; Tests mit echtem git
 # verwenden _path_real_git() wie in kickoff.bats.
+load helpers/path
 
 # Welches Skript geprueft wird: Default tatara, fuer die universelle Fassung
 # TATARA_UNDER_TEST=<pfad>/tatara-universal setzen.
@@ -73,12 +74,8 @@ _path_no_claude() {
     cp "$STUBS_DIR/curl" "$nodir/curl"
     printf '%s\n' '#!/usr/bin/env bash' 'printf "Darwin\n"' > "$nodir/uname"
     chmod +x "$nodir/uname"
-    local clean="" dir
-    local IFS=':'
-    for dir in $PATH; do
-        [ -n "$dir" ] && [ -x "$dir/claude" ] && continue
-        clean="${clean:+$clean:}$dir"
-    done
+    local clean
+    clean="$(_path_without "$BATS_TEST_TMPDIR/sys_claude_$$" claude)"
     printf '%s' "${nodir}:${clean}"
 }
 
@@ -190,6 +187,8 @@ _path_real_git() {
 # ==============================================================================
 
 @test "FIX-M3: --snapshot-globals bricht mit Fehler ab, wenn Agenten-Datei 'AGENT_END' als Zeile enthaelt (kein korruptes Skript)" {
+    # Unter Windows lehnt tatara-universal den Snapshot ab (WIN-16 prueft das).
+    case "$(uname -s)" in MINGW*|MSYS*) skip "Snapshot ist unter Windows abgeschaltet" ;; esac
     # FIX-M3: Enthaelt eine Quelldatei eine Zeile die exakt 'AGENT_END' ist,
     # muss mode_snapshot_globals mit Exit != 0 und Fehlermeldung abbrechen.
     # Die Skript-Kopie (tatara_copy) muss unveraendert bleiben (bash -n sauber).

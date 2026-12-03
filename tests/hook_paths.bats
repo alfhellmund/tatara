@@ -98,13 +98,17 @@ JSON
         Stop: [ {hooks: [ {type: "command", command: ($home + "/.claude/hooks/stop-absichtserklaerung.sh")} ]} ],
         PostToolUse: [ {matcher: "Bash", hooks: [ {type: "command", command: ($home + "/.claude/hooks/post-commit-verify.sh")} ]} ] }}' \
         > "$home/.claude/settings.json"
+    # Erwartung aus der Fixture lesen: unter Git Bash setzt die MSYS-Umsetzung
+    # das --arg fuer jq.exe in die C:/-Form um.
+    local absolut
+    absolut="$(jq -r '.hooks.PostToolUse[0].hooks[0].command' "$home/.claude/settings.json" | tr -d '\r')"
     run _merge "$home"
     [ "$status" -eq 0 ] || { echo "Exit $status: $output"; false; }
     run _global_cmds "$home"
     echo "$output"
     [ "$(grep -c 'post-commit-verify.sh' <<<"$output")" -eq 1 ]
     [ "$(grep -c 'stop-absichtserklaerung.sh' <<<"$output")" -eq 1 ]
-    grep -qx "$home/.claude/hooks/post-commit-verify.sh" <<<"$output"
+    grep -qxF "$absolut" <<<"$output"
 }
 
 @test "HOOKPATH-6: neue settings.json bekommt die gequotete Form; zweiter Lauf aendert nichts" {

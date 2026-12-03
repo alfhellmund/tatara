@@ -7,6 +7,7 @@
 #
 # Unit-Idiom (aus model_policy.bats):
 #   main(){ :; }; source '$TATARA'; set +euo pipefail; <fn>
+load helpers/path
 
 # Welches Skript geprueft wird: Default tatara, fuer die universelle Fassung
 # TATARA_UNDER_TEST=<pfad>/tatara-universal setzen.
@@ -65,6 +66,9 @@ SETTINGS_FIXTURE
 
 @test "I18N-AK-1: detect_lang bei LC_ALL=de_DE.UTF-8 gibt 'de' aus" {
     run bash -c "
+        # stderr weg: fehlt die Locale (z.B. de_DE auf Ubuntu-Runnern), warnt bash
+        # beim export mit setlocale — geprueft wird nur stdout von detect_lang.
+        exec 2>/dev/null
         set +euo pipefail
         export HOME='${BATS_TEST_TMPDIR}/home'
         export PATH='${STUB_PATH}'
@@ -88,6 +92,9 @@ SETTINGS_FIXTURE
 
 @test "I18N-AK-2a: detect_lang: LC_ALL leer + LC_MESSAGES=de_CH.UTF-8 + LANG=en_US.UTF-8 -> 'de'" {
     run bash -c "
+        # stderr weg: fehlt die Locale (z.B. de_DE auf Ubuntu-Runnern), warnt bash
+        # beim export mit setlocale — geprueft wird nur stdout von detect_lang.
+        exec 2>/dev/null
         set +euo pipefail
         export HOME='${BATS_TEST_TMPDIR}/home'
         export PATH='${STUB_PATH}'
@@ -107,6 +114,9 @@ SETTINGS_FIXTURE
 
 @test "I18N-AK-2b: detect_lang: LC_ALL=en_US.UTF-8 + LC_MESSAGES=de_DE.UTF-8 -> 'en' (LC_ALL hat Prioritaet)" {
     run bash -c "
+        # stderr weg: fehlt die Locale (z.B. de_DE auf Ubuntu-Runnern), warnt bash
+        # beim export mit setlocale — geprueft wird nur stdout von detect_lang.
+        exec 2>/dev/null
         set +euo pipefail
         export HOME='${BATS_TEST_TMPDIR}/home'
         export PATH='${STUB_PATH}'
@@ -130,6 +140,9 @@ SETTINGS_FIXTURE
 
 @test "I18N-AK-3a: detect_lang: LC_ALL=C -> 'en'" {
     run bash -c "
+        # stderr weg: fehlt die Locale (z.B. de_DE auf Ubuntu-Runnern), warnt bash
+        # beim export mit setlocale — geprueft wird nur stdout von detect_lang.
+        exec 2>/dev/null
         set +euo pipefail
         export HOME='${BATS_TEST_TMPDIR}/home'
         export PATH='${STUB_PATH}'
@@ -149,6 +162,9 @@ SETTINGS_FIXTURE
 
 @test "I18N-AK-3b: detect_lang: LC_ALL=POSIX -> 'en'" {
     run bash -c "
+        # stderr weg: fehlt die Locale (z.B. de_DE auf Ubuntu-Runnern), warnt bash
+        # beim export mit setlocale — geprueft wird nur stdout von detect_lang.
+        exec 2>/dev/null
         set +euo pipefail
         export HOME='${BATS_TEST_TMPDIR}/home'
         export PATH='${STUB_PATH}'
@@ -168,6 +184,9 @@ SETTINGS_FIXTURE
 
 @test "I18N-AK-3c: detect_lang: alle Locale-Vars leer/ungesetzt -> 'en'" {
     run bash -c "
+        # stderr weg: fehlt die Locale (z.B. de_DE auf Ubuntu-Runnern), warnt bash
+        # beim export mit setlocale — geprueft wird nur stdout von detect_lang.
+        exec 2>/dev/null
         set +euo pipefail
         export HOME='${BATS_TEST_TMPDIR}/home'
         export PATH='${STUB_PATH}'
@@ -191,6 +210,9 @@ SETTINGS_FIXTURE
 
 @test "I18N-AK-4a: detect_lang: LC_ALL=es_ES.UTF-8 -> 'en'" {
     run bash -c "
+        # stderr weg: fehlt die Locale (z.B. de_DE auf Ubuntu-Runnern), warnt bash
+        # beim export mit setlocale — geprueft wird nur stdout von detect_lang.
+        exec 2>/dev/null
         set +euo pipefail
         export HOME='${BATS_TEST_TMPDIR}/home'
         export PATH='${STUB_PATH}'
@@ -210,6 +232,9 @@ SETTINGS_FIXTURE
 
 @test "I18N-AK-4b: detect_lang: LC_ALL=de_AT.UTF-8 -> 'de'" {
     run bash -c "
+        # stderr weg: fehlt die Locale (z.B. de_DE auf Ubuntu-Runnern), warnt bash
+        # beim export mit setlocale — geprueft wird nur stdout von detect_lang.
+        exec 2>/dev/null
         set +euo pipefail
         export HOME='${BATS_TEST_TMPDIR}/home'
         export PATH='${STUB_PATH}'
@@ -229,6 +254,9 @@ SETTINGS_FIXTURE
 
 @test "I18N-AK-4c: detect_lang: LC_ALL=de_DE@euro -> 'de'" {
     run bash -c "
+        # stderr weg: fehlt die Locale (z.B. de_DE auf Ubuntu-Runnern), warnt bash
+        # beim export mit setlocale — geprueft wird nur stdout von detect_lang.
+        exec 2>/dev/null
         set +euo pipefail
         export HOME='${BATS_TEST_TMPDIR}/home'
         export PATH='${STUB_PATH}'
@@ -248,6 +276,9 @@ SETTINGS_FIXTURE
 
 @test "I18N-AK-4d: detect_lang: LC_ALL=german -> 'de' (Legacy-Alias)" {
     run bash -c "
+        # stderr weg: fehlt die Locale (z.B. de_DE auf Ubuntu-Runnern), warnt bash
+        # beim export mit setlocale — geprueft wird nur stdout von detect_lang.
+        exec 2>/dev/null
         set +euo pipefail
         export HOME='${BATS_TEST_TMPDIR}/home'
         export PATH='${STUB_PATH}'
@@ -267,6 +298,9 @@ SETTINGS_FIXTURE
 
 @test "I18N-AK-4e: detect_lang: LC_ALL=deutsch -> 'de' (Legacy-Alias)" {
     run bash -c "
+        # stderr weg: fehlt die Locale (z.B. de_DE auf Ubuntu-Runnern), warnt bash
+        # beim export mit setlocale — geprueft wird nur stdout von detect_lang.
+        exec 2>/dev/null
         set +euo pipefail
         export HOME='${BATS_TEST_TMPDIR}/home'
         export PATH='${STUB_PATH}'
@@ -562,7 +596,7 @@ SETTINGS_FIXTURE
 # I18N-AK-12 — Format-Direktiven-Parität: printf-Direktiven de == en pro Key
 # ==============================================================================
 
-@test "I18N-AK-12: Format-Direktiven-Parität: für jeden CATALOG-Key sind %s/%d/%-Direktiven unter de == en" {
+@test "I18N-AK-12: Format-Direktiven-Paritaet: fuer jeden CATALOG-Key sind %s/%d/%-Direktiven unter de == en" {
     local catalog_keys
     catalog_keys="$(
         awk '/BEGIN MESSAGE CATALOG/,/END MESSAGE CATALOG/' "${TATARA}" \
@@ -987,13 +1021,8 @@ SETTINGS_FIXTURE
     printf '%s\n' '#!/usr/bin/env bash' 'printf "Darwin\n"' > "$nodir/uname"
     chmod +x "$nodir/uname" "$nodir/bd" "$nodir/claude" "$nodir/curl"
     # System-PATH ohne Verzeichnisse mit git-Binary
-    local clean="" dir
-    local IFS_SAVE="$IFS"; IFS=':'
-    for dir in $PATH; do
-        [ -n "$dir" ] && [ -x "$dir/git" ] && continue
-        clean="${clean:+$clean:}$dir"
-    done
-    IFS="$IFS_SAVE"
+    local clean
+    clean="$(_path_without "$BATS_TEST_TMPDIR/sys_git_$$" git)"
     local nogit_path="${nodir}:${clean}"
 
     run bash -c "
@@ -1083,6 +1112,8 @@ SETTINGS_FIXTURE
 # ==============================================================================
 
 @test "I18N-AK-SNAPSHOT-I18N: Snapshot-Roundtrip auf Kopie -> Kopie definiert msg_fmt(), enthaelt BEGIN MESSAGE CATALOG, bash -n sauber" {
+    # Unter Windows lehnt tatara-universal den Snapshot ab (WIN-16 prueft das).
+    case "$(uname -s)" in MINGW*|MSYS*) skip "Snapshot ist unter Windows abgeschaltet" ;; esac
     _setup_full_globals
 
     # Tatara in tmpdir kopieren (wie P4-AK-12)

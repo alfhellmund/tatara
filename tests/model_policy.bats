@@ -12,6 +12,7 @@
 #   Sourcen nicht in show_help+exit1 laeuft. Nach dem Source heben wir set -e mit
 #   'set +euo pipefail' erneut auf, damit Nicht-Null-Exits der Funktionen den Test
 #   nicht abwuergen. Blackbox-Tests laufen als eigener 'bash tatara --flag'-Prozess.
+load helpers/path
 
 # Welches Skript geprueft wird: Default tatara, fuer die universelle Fassung
 # TATARA_UNDER_TEST=<pfad>/tatara-universal setzen.
@@ -44,12 +45,8 @@ _path_no_claude() {
     # System-PATH beibehalten (coreutils: grep/awk/jq), aber jedes Verzeichnis
     # mit echter claude-Binary herausfiltern — sonst findet command -v claude
     # die System-Installation und der no-claude-Pfad ist nicht testbar.
-    local clean="" dir
-    local IFS=':'
-    for dir in $PATH; do
-        [ -n "$dir" ] && [ -x "$dir/claude" ] && continue
-        clean="${clean:+$clean:}$dir"
-    done
+    local clean
+    clean="$(_path_without "$BATS_TEST_TMPDIR/sys_claude_$$" claude)"
     printf '%s' "${nodir}:${clean}"
 }
 
@@ -163,7 +160,7 @@ SETTINGS_FIXTURE
 
 # AK-9: Idempotenz — architect.md mit 'model: sonnet' vorhanden, Bootstrap mit opus-Policy ->
 #         Datei bleibt byte-identisch (cmp), stdout enthaelt 'behalten:'
-@test "AK-9: Idempotenz — vorhandene architect.md bleibt unveraendert, stdout zeigt 'behalten:'" {
+@test "AK-9: Idempotenz - vorhandene architect.md bleibt unveraendert, stdout zeigt 'behalten:'" {
     local agents_dir="${BATS_TEST_TMPDIR}/home/.claude/agents"
     mkdir -p "$agents_dir"
 

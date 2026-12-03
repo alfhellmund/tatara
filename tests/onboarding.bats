@@ -11,6 +11,7 @@
 #
 # Unit-Tests sourcen tatara mit dem Idiom aus model_policy.bats:
 #   main(){ :; }; source '$TATARA'; set +euo pipefail; <fn>
+load helpers/path
 
 # Welches Skript geprueft wird: Default tatara, fuer die universelle Fassung
 # TATARA_UNDER_TEST=<pfad>/tatara-universal setzen.
@@ -79,12 +80,8 @@ _path_no_git() {
     printf '%s\n' '#!/usr/bin/env bash' 'printf "Darwin\n"' > "$nodir/uname"
     chmod +x "$nodir/uname"
     # System-PATH beibehalten, aber jedes Verzeichnis mit git-Binary herausfiltern
-    local clean="" dir
-    local IFS=':'
-    for dir in $PATH; do
-        [ -n "$dir" ] && [ -x "$dir/git" ] && continue
-        clean="${clean:+$clean:}$dir"
-    done
+    local clean
+    clean="$(_path_without "$BATS_TEST_TMPDIR/sys_git_$$" git)"
     printf '%s' "${nodir}:${clean}"
 }
 

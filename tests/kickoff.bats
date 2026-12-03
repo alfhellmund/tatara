@@ -10,6 +10,7 @@
 #
 # Unit-Tests sourcen tatara mit dem Idiom aus den anderen Test-Dateien:
 #   main(){ :; }; source '$TATARA'; set +euo pipefail; <fn>
+load helpers/path
 
 # Welches Skript geprueft wird: Default tatara, fuer die universelle Fassung
 # TATARA_UNDER_TEST=<pfad>/tatara-universal setzen.
@@ -76,12 +77,8 @@ _path_no_claude() {
     cp "$STUBS_DIR/curl" "$nodir/curl"
     printf '%s\n' '#!/usr/bin/env bash' 'printf "Darwin\n"' > "$nodir/uname"
     chmod +x "$nodir/uname"
-    local clean="" dir
-    local IFS=':'
-    for dir in $PATH; do
-        [ -n "$dir" ] && [ -x "$dir/claude" ] && continue
-        clean="${clean:+$clean:}$dir"
-    done
+    local clean
+    clean="$(_path_without "$BATS_TEST_TMPDIR/sys_claude_$$" claude)"
     printf '%s' "${nodir}:${clean}"
 }
 
@@ -584,6 +581,8 @@ _path_real_git() {
 # ==============================================================================
 
 @test "P4-AK-12: Snapshot-Test: Kopie mit --snapshot-globals enthaelt tpl_kickoff_skill() ausserhalb Snapshot-Block, bash -n sauber" {
+    # Unter Windows lehnt tatara-universal den Snapshot ab (WIN-16 prueft das).
+    case "$(uname -s)" in MINGW*|MSYS*) skip "Snapshot ist unter Windows abgeschaltet" ;; esac
     # P4-AK-12: --snapshot-globals soll tpl_kickoff_skill() nicht ueberschreiben
     # (sie ist ausserhalb des BEGIN/END AUTO-SNAPSHOT TEMPLATES Blocks).
     # Voraussetzung: Alle 8 Globals vorhanden.
