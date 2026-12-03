@@ -14,7 +14,7 @@ _path_without() {
         [ -n "$dir" ] || continue
         hit=0
         for t in "$@"; do
-            [ -e "$dir/$t" ] && hit=1
+            [ -e "$dir/$t" ] || [ -e "$dir/$t.exe" ] || [ -e "$dir/$t.cmd" ] && hit=1
         done
         if [ "$hit" -eq 0 ]; then
             clean="${clean:+$clean:}$dir"
@@ -26,7 +26,11 @@ _path_without() {
             [ -f "$f" ] && [ -x "$f" ] || continue
             name="${f##*/}"
             hit=0
-            for t in "$@"; do [ "$name" = "$t" ] && hit=1; done
+            # Unter Git Bash heisst das Programm git.exe (oder .cmd); [ -e dir/git ]
+            # trifft dort auch git.exe, der Namensvergleich muss es ebenso tun.
+            for t in "$@"; do
+                case "$name" in "$t"|"$t".exe|"$t".cmd) hit=1 ;; esac
+            done
             [ "$hit" -eq 1 ] || ln -s "$f" "$base/mirror$i/$name"
         done
         clean="${clean:+$clean:}$base/mirror$i"
