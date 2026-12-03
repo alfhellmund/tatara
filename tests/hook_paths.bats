@@ -149,3 +149,22 @@ JSON
     grep -qx '"$HOME"/.claude/hooks/stop-absichtserklaerung.sh' <<<"$output"
     grep -qx '"$HOME"/.claude/hooks/post-commit-verify.sh' <<<"$output"
 }
+
+@test "HOOKPATH-8: Hook, der sich nur durch den Export-Filter von der Vorlage unterscheidet, wird nicht verdoppelt" {
+    command -v jq >/dev/null 2>&1 || skip "jq nicht installiert"
+    local home="$BATS_TEST_TMPDIR/home"
+    mkdir -p "$home/.claude"
+    # Autoren-Fassung: Vorlagen-Befehl plus der Verweis, den sanitize_for_export
+    # beim Snapshot entfernt.
+    bash -c "source '$TATARA'; tpl_global_hooks_json" \
+        | jq '{hooks: {UserPromptSubmit: (.UserPromptSubmit
+            | .[0].hooks[0].command |= sub("konkret[.]"; "konkret. Siehe feedback_beispiel_regel.md."))}}' \
+        > "$home/.claude/settings.json"
+    grep -q 'Siehe feedback_beispiel_regel.md' "$home/.claude/settings.json" \
+        || { echo "Fixture ohne Filter-Verweis:"; cat "$home/.claude/settings.json"; false; }
+    run _merge "$home"
+    [ "$status" -eq 0 ] || { echo "Exit $status: $output"; false; }
+    run jq '.hooks.UserPromptSubmit | length' "$home/.claude/settings.json"
+    [ "$output" -eq 1 ] || { cat "$home/.claude/settings.json"; false; }
+    grep -q 'Siehe feedback_beispiel_regel.md' "$home/.claude/settings.json"
+}

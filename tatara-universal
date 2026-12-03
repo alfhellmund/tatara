@@ -1026,9 +1026,15 @@ ensure_globals() {
 # Form der Vorlage gehoben statt daneben ein zweites Mal registriert. Beim
 # Vergleich gelten $HOME/x, "$HOME"/x und <Heimatpfad>/x als derselbe Hook —
 # ein absolut eingetragener Hook bleibt also stehen und wird nicht verdoppelt.
+#
+# Die Vorlage stammt aus der settings.json des Autors, gefiltert durch
+# sanitize_for_export. Auf dessen Rechner unterscheidet sich ein Hook-Befehl
+# deshalb womoeglich nur durch den Filter von der Vorlage. Verglichen wird darum
+# auch gegen die gefilterte Fassung der vorhandenen Befehle, sonst traegt der
+# Autor seine eigenen Hooks ein zweites Mal ein.
 merge_global_hooks() {
   local ziel="$CLAUDE_GLOBAL_DIR/settings.json"
-  local vorlage tmp
+  local vorlage tmp gefiltert=""
   if ! command -v jq >/dev/null 2>&1; then
     warn "jq fehlt — Hook-Registrierung in settings.json uebersprungen (jq installieren, dann erneut ausfuehren)."
     return 0
@@ -1041,11 +1047,18 @@ merge_global_hooks() {
     jq -n --slurpfile t "$vorlage" '{"$schema": "https://json.schemastore.org/claude-code-settings.json", hooks: $t[0]}' > "$tmp"
   else
     if ! jq -e . "$ziel" >/dev/null 2>&1; then
-      rm -f "$vorlage" "$tmp"
+      rm -f "$vorlage" "$tmp" ${gefiltert:+"$gefiltert"}
       warn "$HOME/.claude/settings.json ist kein gueltiges JSON — Hook-Registrierung uebersprungen."
       return 0
     fi
-    jq --slurpfile t "$vorlage" --arg home "$HOME" '
+    # Vorhandene Befehle in der Fassung, die ein Snapshot aus ihnen machen wuerde.
+    # Liefert der Filter kein gueltiges JSON, wird nur roh verglichen.
+    gefiltert="$(mktemp "${TMPDIR:-/tmp}/tatara-gefiltert.XXXXXX")"
+    if ! jq '.hooks // {}' "$ziel" | sanitize_for_export \
+         | jq -c 'map_values([.. | objects | .command? | strings])' > "$gefiltert" 2>/dev/null; then
+      printf '{}\n' > "$gefiltert"
+    fi
+    jq --slurpfile t "$vorlage" --slurpfile g "$gefiltert" --arg home "$HOME" '
       def norm:
         if startswith("\"$HOME\"/") then "$HOME/" + ltrimstr("\"$HOME\"/")
         elif startswith($home + "/") then "$HOME/" + ltrimstr($home + "/")
@@ -1068,7 +1081,8 @@ merge_global_hooks() {
           .hooks = (.hooks // {})
           | .hooks[$ev] = (
               (.hooks[$ev] // []) as $vorhanden
-              | ($vorhanden | [ .[].hooks[]?.command | strings | norm ]) as $bekannt
+              | (($vorhanden | [ .[].hooks[]?.command | strings | norm ])
+                 + [ ($g[0][$ev] // [])[] | norm ]) as $bekannt
               | $vorhanden + ( $neu[$ev]
                   | map(select( [ .hooks[]?.command | strings | norm ]
                         | any(. as $c | ($bekannt | index([$c])) != null) | not )) )
@@ -1077,7 +1091,7 @@ merge_global_hooks() {
   fi
 
   if ! jq -e . "$tmp" >/dev/null 2>&1; then
-    rm -f "$vorlage" "$tmp"
+    rm -f "$vorlage" "$tmp" ${gefiltert:+"$gefiltert"}
     err "Hook-Registrierung erzeugte ungueltiges JSON — settings.json unveraendert."
   fi
   if [[ -f "$ziel" ]] && cmp -s "$ziel" "$tmp"; then
@@ -1087,7 +1101,7 @@ merge_global_hooks() {
     mv "$tmp" "$ziel"
     ok "$(msg ok_written "$HOME/.claude/settings.json")"
   fi
-  rm -f "$vorlage" "$tmp"
+  rm -f "$vorlage" "$tmp" ${gefiltert:+"$gefiltert"}
 }
 
 mode_bootstrap_globals() {
