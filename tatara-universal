@@ -1015,10 +1015,17 @@ ensure_globals() {
   merge_global_hooks
 }
 
-# Registriert die globalen Hooks in ~/.claude/settings.json. Streng additiv:
+# Registriert die globalen Hooks in ~/.claude/settings.json. Additiv:
 # ergaenzt wird nur, was noch nicht drinsteht (Vergleich ueber das command-Feld).
 # Allow-Listen, Modellwahl und fremde Hooks bleiben unangetastet; mehrfaches
 # Ausfuehren aendert nichts. Ohne jq wird uebersprungen statt geraten.
+#
+# Einzige Aenderung an Bestehendem: die eigene Altform. Fruehere tatara-Versionen
+# registrierten $HOME/.claude/hooks/x.sh ungequotet; das zerfaellt bei einem
+# Heimatverzeichnis mit Leerzeichen. Solche Eintraege werden auf die gequotete
+# Form der Vorlage gehoben statt daneben ein zweites Mal registriert. Beim
+# Vergleich gelten $HOME/x, "$HOME"/x und <Heimatpfad>/x als derselbe Hook —
+# ein absolut eingetragener Hook bleibt also stehen und wird nicht verdoppelt.
 merge_global_hooks() {
   local ziel="$CLAUDE_GLOBAL_DIR/settings.json"
   local vorlage tmp
@@ -1038,17 +1045,33 @@ merge_global_hooks() {
       warn "$HOME/.claude/settings.json ist kein gueltiges JSON — Hook-Registrierung uebersprungen."
       return 0
     fi
-    jq --slurpfile t "$vorlage" '
+    jq --slurpfile t "$vorlage" --arg home "$HOME" '
+      def norm:
+        if startswith("\"$HOME\"/") then "$HOME/" + ltrimstr("\"$HOME\"/")
+        elif startswith($home + "/") then "$HOME/" + ltrimstr($home + "/")
+        else . end;
       . as $cur
       | ($t[0]) as $neu
-      | reduce ($neu | keys_unsorted[]) as $ev ($cur;
+      | ([ $neu[][].hooks[]?.command ]) as $vorlagen_cmds
+      | (if (.hooks | type) == "object" then
+           .hooks |= map_values(
+             if type == "array" then map(
+               if (.hooks | type) == "array" then .hooks |= map(
+                 if (.command | type) == "string" and (.command | startswith("$HOME/")) then
+                   ("\"$HOME\"/" + (.command | ltrimstr("$HOME/"))) as $gequotet
+                   | if ($vorlagen_cmds | index([$gequotet])) != null then .command = $gequotet else . end
+                 else . end)
+               else . end)
+             else . end)
+         else . end)
+      | reduce ($neu | keys_unsorted[]) as $ev (.;
           .hooks = (.hooks // {})
           | .hooks[$ev] = (
               (.hooks[$ev] // []) as $vorhanden
-              | ($vorhanden | [ .[].hooks[]?.command ]) as $bekannt
+              | ($vorhanden | [ .[].hooks[]?.command | strings | norm ]) as $bekannt
               | $vorhanden + ( $neu[$ev]
-                  | map(select( [ .hooks[]?.command ]
-                        | any(. as $c | ($bekannt | index($c)) != null) | not )) )
+                  | map(select( [ .hooks[]?.command | strings | norm ]
+                        | any(. as $c | ($bekannt | index([$c])) != null) | not )) )
             )
         )' "$ziel" > "$tmp"
   fi
@@ -1290,11 +1313,18 @@ mode_snapshot_globals() {
     printf '%s\n' "}"
     printf '\n'
     printf '%s\n' "# Nur der hooks-Block der globalen settings.json. Absolute Heimatpfade"
-    printf '%s\n' "# werden auf \$HOME umgeschrieben, damit die Registrierung auf jedem"
-    printf '%s\n' "# Rechner passt. Alles andere aus der settings.json bleibt draussen."
+    printf '%s\n' "# werden auf \"\$HOME\" umgeschrieben, damit die Registrierung auf jedem"
+    printf '%s\n' "# Rechner passt — gequotet, weil Claude Code command per Shell ausfuehrt"
+    printf '%s\n' "# und ein Heimatverzeichnis mit Leerzeichen sonst zerfaellt. Alles andere"
+    printf '%s\n' "# aus der settings.json bleibt draussen."
     printf '%s\n' "tpl_global_hooks_json() {"
     printf '%s\n' "  cat <<'GLOBAL_HOOKS_JSON_END'"
-    jq --arg home "$HOME" '(.hooks // {}) | walk(if type == "string" then sub("^" + $home; "$HOME") else . end)' \
+    # Praefixvergleich statt Regex: $HOME kann Regex-Zeichen enthalten.
+    jq --arg home "$HOME" '(.hooks // {}) | walk(
+        if type != "string" then .
+        elif startswith($home + "/") then "\"$HOME\"/" + ltrimstr($home + "/")
+        elif startswith("$HOME/") then "\"$HOME\"/" + ltrimstr("$HOME/")
+        else . end)' \
       "$CLAUDE_GLOBAL_DIR/settings.json" | sanitize_for_export
     printf '%s\n' "GLOBAL_HOOKS_JSON_END"
     printf '%s\n' "}"
@@ -3365,7 +3395,7 @@ tpl_global_hooks_json() {
       "hooks": [
         {
           "type": "command",
-          "command": "$HOME/.claude/hooks/stop-absichtserklaerung.sh",
+          "command": "\"$HOME\"/.claude/hooks/stop-absichtserklaerung.sh",
           "statusMessage": "Pruefe auf angekuendigte, aber nicht ausgefuehrte Handlung ..."
         }
       ]
@@ -3377,7 +3407,7 @@ tpl_global_hooks_json() {
       "hooks": [
         {
           "type": "command",
-          "command": "$HOME/.claude/hooks/post-commit-verify.sh"
+          "command": "\"$HOME\"/.claude/hooks/post-commit-verify.sh"
         }
       ]
     }
