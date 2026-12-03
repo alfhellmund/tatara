@@ -139,9 +139,10 @@ checkout. `--snapshot-globals` is refused on Windows.
 ./tatara-universal my-project "Short description"
 ```
 
-Status: the test suite (with stubbed installers) passes on macOS; a CI workflow
-for Linux, macOS and Windows (Git Bash) is in place but has not run yet. A run
-on a real Windows machine (`docs/windows-checkliste.md`) is
+Status: the CI workflow `test` (GitHub Actions) runs the test suite with stubbed
+installers on Linux, macOS and Windows (Git Bash); its current result is on the
+repository's Actions tab. On Windows the `--snapshot-globals` tests are skipped,
+because the command is refused there. A run on a real Windows machine (`docs/windows-checkliste.md`) is
 still pending. Once it has proven itself, it replaces `tatara`. Until then both
 scripts are maintained; template changes via `--snapshot-globals` have to be
 run for both.
@@ -280,9 +281,10 @@ Windows abgelehnt.
 ./tatara-universal mein-projekt "Kurzbeschreibung"
 ```
 
-Stand: Die Testsuite (mit gestubbten Installern) läuft auf macOS grün; ein
-CI-Workflow für Linux, macOS und Windows (Git Bash) ist angelegt, aber noch nicht
-gelaufen. Ein Durchlauf auf echtem Windows (`docs/windows-checkliste.md`) steht
+Stand: Der CI-Workflow `test` (GitHub Actions) führt die Testsuite mit
+gestubbten Installern auf Linux, macOS und Windows (Git Bash) aus; das aktuelle
+Ergebnis steht im Actions-Tab des Repos. Unter Windows werden die Tests zu
+`--snapshot-globals` übersprungen, weil der Befehl dort abgelehnt wird. Ein Durchlauf auf echtem Windows (`docs/windows-checkliste.md`) steht
 noch aus. Sobald es sich bewährt hat, löst es `tatara` ab. Bis dahin werden
 beide Skripte gepflegt; Template-Änderungen per `--snapshot-globals` müssen für
 beide laufen.
